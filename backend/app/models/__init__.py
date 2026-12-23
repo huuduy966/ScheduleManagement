@@ -4,3 +4,4 @@ from app.models.group import Group, GroupMember
 from app.models.note import WorkNote
 from app.models.sync_log import GoogleSyncLog
 from app.models.user import User
+from app.models.auth_session import AuthSession, GoogleOAuthState

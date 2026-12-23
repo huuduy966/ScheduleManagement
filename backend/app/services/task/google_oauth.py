@@ -1,0 +1,129 @@
+"""Liên kết Google với state một lần, PKCE và refresh token mã hóa."""
+import base64
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import secrets
+from urllib.parse import urlencode, urlparse
+
+import httpx
+from cryptography.fernet import Fernet, InvalidToken
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models.auth_session import GoogleOAuthState
+from app.models.user import User
+from app.schemas.auth import GoogleAuthUrlDto, LinkGoogleRequest
+from app.services.utility.errors import AppError
+
+SCOPE = "openid email https://www.googleapis.com/auth/calendar"
+
+
+def config():
+    if not (settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET
+            and settings.GOOGLE_REDIRECT_URI and settings.GOOGLE_TOKEN_ENCRYPTION_KEY):
+        raise AppError(500)
+    uri = urlparse(settings.GOOGLE_REDIRECT_URI)
+    if (not uri.hostname or uri.username or uri.password or uri.fragment
+            or not (uri.scheme == 'https' or (uri.scheme == 'http' and uri.hostname in ('localhost', '127.0.0.1', '::1')))):
+        raise AppError(500)
+    try:
+        cipher = Fernet(settings.GOOGLE_TOKEN_ENCRYPTION_KEY.get_secret_value().encode('ascii'))
+    except (ValueError, UnicodeError):
+        raise AppError(500) from None
+    return cipher
+
+
+def authorization_url(db: Session, user_id: int) -> GoogleAuthUrlDto:
+    cipher = config()
+    state = secrets.token_urlsafe(32)
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b'=').decode()
+    db.add(GoogleOAuthState(state_hash=sha256(state.encode()).hexdigest(), user_id=user_id,
+                            verifier_encrypted=cipher.encrypt(verifier.encode()).decode(),
+                            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)))
+    db.commit()
+    params = dict(client_id=settings.GOOGLE_CLIENT_ID, redirect_uri=settings.GOOGLE_REDIRECT_URI,
+                  response_type='code', scope=SCOPE, state=state, access_type='offline',
+                  prompt='consent', code_challenge=challenge, code_challenge_method='S256')
+    return GoogleAuthUrlDto(url='https://accounts.google.com/o/oauth2/v2/auth?' + urlencode(params), state=state)
+
+
+def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
+    cipher = config()
+    if request.redirect_uri != settings.GOOGLE_REDIRECT_URI or not request.state.isascii() or len(request.state) > 128:
+        raise AppError(400)
+    state = db.scalar(select(GoogleOAuthState).where(
+        GoogleOAuthState.state_hash == sha256(request.state.encode()).hexdigest()).with_for_update())
+    if state is None or state.user_id != user_id or state.expires_at <= datetime.now(timezone.utc):
+        raise AppError(400)
+    try:
+        verifier = cipher.decrypt(state.verifier_encrypted.encode()).decode()
+    except (InvalidToken, UnicodeError):
+        raise AppError(500) from None
+    # Consume state before network calls; a retry requires a fresh authorization.
+    db.delete(state)
+    db.commit()
+    try:
+        with httpx.Client(timeout=10, follow_redirects=False) as client:
+            token_response = client.post('https://oauth2.googleapis.com/token', data={
+                'code': request.authorization_code, 'client_id': settings.GOOGLE_CLIENT_ID,
+                'client_secret': settings.GOOGLE_CLIENT_SECRET.get_secret_value(),
+                'redirect_uri': settings.GOOGLE_REDIRECT_URI, 'grant_type': 'authorization_code',
+                'code_verifier': verifier})
+            if token_response.status_code == 400:
+                try:
+                    if token_response.json().get('error') == 'invalid_grant':
+                        raise AppError(400)
+                except ValueError:
+                    pass
+            token_response.raise_for_status()
+            tokens = token_response.json()
+            if not isinstance(tokens, dict):
+                raise AppError(502)
+            access_token = tokens.get('access_token')
+            if not isinstance(access_token, str) or not access_token:
+                raise AppError(502)
+            profile_response = client.get('https://openidconnect.googleapis.com/v1/userinfo',
+                                          headers={'Authorization': 'Bearer ' + access_token})
+            profile_response.raise_for_status()
+            profile = profile_response.json()
+            calendar_response = client.get('https://www.googleapis.com/calendar/v3/calendars/primary',
+                                           headers={'Authorization': 'Bearer ' + access_token})
+            calendar_response.raise_for_status()
+            calendar = calendar_response.json()
+    except (httpx.HTTPError, ValueError, TypeError):
+        raise AppError(502) from None
+    if not isinstance(profile, dict) or not isinstance(calendar, dict) or not isinstance(tokens.get('scope'), str):
+        raise AppError(502)
+    google_id, email, refresh = profile.get('sub'), profile.get('email'), tokens.get('refresh_token')
+    calendar_id = calendar.get('id')
+    scopes = tokens['scope'].split()
+    if (not isinstance(google_id, str) or not google_id or not isinstance(email, str)
+            or profile.get('email_verified') is not True
+            or not isinstance(calendar_id, str) or not calendar_id
+            or 'https://www.googleapis.com/auth/calendar' not in scopes):
+        raise AppError(502)
+    user = db.get(User, user_id)
+    if user is None:
+        raise AppError(401)
+    if user.ma_tk_google and user.ma_tk_google != google_id:
+        raise AppError(409)
+    if not isinstance(refresh, str) or not refresh:
+        if not (user.ma_tk_google == google_id and user.refresh_token):
+            raise AppError(502)
+    else:
+        user.refresh_token = cipher.encrypt(refresh.encode()).decode()
+    user.ma_tk_google = google_id
+    user.email_google = email
+    user.ma_lich_google = calendar_id
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if getattr(exc.orig, 'sqlstate', None) == '23505':
+            raise AppError(409) from None
+        raise
+    db.refresh(user)
+    return user
