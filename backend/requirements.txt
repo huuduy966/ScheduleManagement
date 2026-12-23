@@ -32,3 +32,6 @@ typing-inspection==0.4.5
 typing_extensions==4.16.0
 tzdata==2026.6
 uvicorn==0.58.0
+google-api-python-client==2.204.1
+google-auth==2.63.7
+google-auth-httplib2==0.4.4

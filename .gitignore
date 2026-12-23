@@ -11,3 +11,5 @@ evidence/
 .superpowers/
 .idea/
 .vscode/
+secrets/
+*service-account*.json
