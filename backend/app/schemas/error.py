@@ -1,21 +1,12 @@
-from enum import StrEnum
-
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class ErrorCode(StrEnum):
-    BAD_REQUEST = "BAD_REQUEST"
-    UNAUTHORIZED = "UNAUTHORIZED"
-    FORBIDDEN_ROLE = "FORBIDDEN_ROLE"
-    NOT_FOUND = "NOT_FOUND"
-    CONFLICT = "CONFLICT"
-    VALIDATION_ERROR = "VALIDATION_ERROR"
-    GOOGLE_API_ERROR = "GOOGLE_API_ERROR"
-    INTERNAL_ERROR = "INTERNAL_ERROR"
-
-
-class ErrorResponse(BaseModel):
+class ProblemDetails(BaseModel):
+    """RFC 9457. maLoi giúp frontend phân biệt các nguyên nhân cùng mã HTTP."""
     model_config = ConfigDict(extra="forbid")
 
-    code: ErrorCode
-    message: str = Field(min_length=1)
+    type: str = "about:blank"
+    title: str = Field(min_length=1)
+    status: int = Field(ge=400, le=599)
+    detail: str = Field(min_length=1)
+    ma_loi: str = Field(alias="maLoi", min_length=1)

@@ -14,7 +14,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
     DATABASE_URL: SecretStr
-    API_PREFIX: str = "/api/v1"
+    API_PREFIX: str = "/api"
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
     @field_validator("DATABASE_URL")

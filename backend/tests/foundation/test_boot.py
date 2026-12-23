@@ -12,14 +12,23 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def test_env_independent_of_working_directory(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("API_PREFIX", raising=False)
     monkeypatch.chdir(ROOT)
     first = Settings()
     monkeypatch.chdir(ROOT / "backend")
     assert Settings() == first
-    assert first.API_PREFIX == "/api/v1"
+    assert first.API_PREFIX == "/api"
     override = "postgresql+psycopg://localhost/override"
     monkeypatch.setenv("DATABASE_URL", override)
     assert Settings().DATABASE_URL.get_secret_value() == override
+
+
+def test_api_prefix_default_example_and_override(monkeypatch):
+    monkeypatch.delenv("API_PREFIX", raising=False)
+    assert Settings(_env_file=None, DATABASE_URL="postgresql+psycopg://localhost/test").API_PREFIX == "/api"
+    assert "API_PREFIX=/api" in (ROOT / ".env.example").read_text(encoding="utf-8-sig").splitlines()
+    monkeypatch.setenv("API_PREFIX", "/override")
+    assert Settings().API_PREFIX == "/override"
 
 
 @pytest.mark.parametrize("url", [
