@@ -139,8 +139,9 @@ function Session({
           <CalendarGrid
             calendar={calendar}
             show={show}
-            create={(date, hour) => {
-              setSlot({ date, hour })
+            finish={finish}
+            create={(selection) => {
+              setSlot(selection)
               show('Tạo mới')
             }}
           />
@@ -166,7 +167,7 @@ function Session({
         <QuickCreate
           calendar={calendar}
           service={calendar.personal}
-          slot={slot ?? { date: calendar.date, hour: 9 }}
+          slot={slot ?? { date: calendar.date, start: 9 * 60 }}
           close={close}
           finish={finish}
         />

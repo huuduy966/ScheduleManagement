@@ -95,8 +95,12 @@ export function useCalendar(db: MockCalendar, user: number) {
   function toggle(id: CalendarId) {
     setHidden((last) => (last.includes(id) ? last.filter((v) => v !== id) : [...last, id]))
   }
+  function canEdit(item: CalendarItem) {
+    return item.maNhom == null ? item.maNguoiTao === user : db.canManage(user, item.maNhom)
+  }
 
   return {
+    canEdit,
     date,
     setDate,
     view,

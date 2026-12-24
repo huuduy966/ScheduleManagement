@@ -20,8 +20,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
   const [attempt, setAttempt] = useState(0)
   const lock = useRef(false)
   const service = item.maNhom == null ? c.personal : c.groups
-  const editable =
-    item.maNhom == null ? item.maNguoiTao === c.user : c.db.canManage(c.user, item.maNhom)
+  const editable = c.canEdit(item)
   useEffect(() => {
     let active = true
     service
@@ -84,7 +83,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
       <EventForm
         item={current}
         service={service}
-        slot={{ date: current.date, hour: 9 }}
+        slot={{ date: current.date, start: 9 * 60 }}
         finish={finish}
         close={close}
       />

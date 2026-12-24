@@ -4,18 +4,20 @@ import type { CalendarItem } from '../calendar/calendarLayout'
 import type { EventDto } from '../../types/event'
 import type { EventDraft } from './eventMapper'
 import { problem } from '../../services/eventService'
-export type Slot = { date: Date; hour: number }
+// Phút tính từ 00:00. Hàng cả ngày dùng ngày cuối (tính cả ngày đó).
+export type Slot = { date: Date; start: number; end?: number; lastDay?: string }
 export function initialDraft(slot: Slot, item?: CalendarItem) {
   const start = dayKey(slot.date)
+  const end = slot.end ?? slot.start + 60
   return {
     tieuDe: item?.tieuDe ?? '',
     moTa: item?.moTa ?? '',
     muiGio: item?.muiGio ?? zone,
-    allDay: item?.allDay ?? false,
+    allDay: item?.allDay ?? !!slot.lastDay,
     ngayBatDau: item?.from ?? start,
-    ngayKetThuc: item?.to ?? (slot.hour === 23 ? nextDay(start) : start),
-    gioBatDau: clock(item && !item.allDay ? item.start : slot.hour * 60),
-    gioKetThuc: clock(item && !item.allDay ? item.end : ((slot.hour + 1) % 24) * 60),
+    ngayKetThuc: item?.to ?? slot.lastDay ?? (end >= 1440 ? nextDay(start) : start),
+    gioBatDau: clock(item && !item.allDay ? item.start : slot.start),
+    gioKetThuc: clock(item && !item.allDay ? item.end : end % 1440),
     maNhom: item?.maNhom ?? (null as number | null),
     cheDoXem: item?.cheDoXem ?? ('CongKhai' as EventDto['cheDoXem']),
     danhSachNguoiXem: item?.danhSachNguoiXem ?? ([] as number[]),

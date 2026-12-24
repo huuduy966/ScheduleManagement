@@ -20,7 +20,7 @@ beforeEach(() => {
   }
 })
 afterEach(() => vi.unstubAllGlobals())
-const slot = { date: new Date(2026, 11, 16), hour: 9 }
+const slot = { date: new Date(2026, 11, 16), start: 9 * 60 }
 function setup() {
   const db = createMock([])
   const service = db.personal(101)

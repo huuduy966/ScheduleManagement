@@ -6,11 +6,16 @@ import { Dialog } from '../../components/ui/Feedback'
 import { layoutDay, onDay, type CalendarItem, type Segment } from './calendarLayout'
 import { clock, monthDays, timeLabel, weekday, type Calendar } from './useCalendar'
 import { dayKey } from './calendarDates'
+import type { Slot } from '../events/draft'
+import { useEventDrag } from './useEventDrag'
+import { editMode } from './drag'
+import { createPortal } from 'react-dom'
 import css from './grid.module.css'
 type Props = {
   calendar: Calendar
   show: (event: CalendarItem) => void
-  create?: (date: Date, hour: number) => void
+  create: (slot: Slot) => void
+  finish: (notice: string, status?: number) => void
 }
 type More = (items: CalendarItem[], date: Date) => void
 const hours = Array.from({ length: 24 }, (_, i) => i)
@@ -141,10 +146,34 @@ function position(start: number, end: number, lane = 0, lanes = 1): CSSPropertie
     right: lane === 0 && lanes === 2 ? 'calc(50% + 2px)' : undefined,
   }
 }
-function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
+function TimeGrid({ calendar: c, show, more, create, finish }: Props & { more: More }) {
   const { today, now } = c
   const days = c.view === 'Ngày' ? [c.date] : c.week
   const panel = useRef<HTMLElement>(null)
+  const { begin, preview, handlers, floating } = useEventDrag(panel, c, create, finish)
+  const { slot, item, ghost } = preview ?? {}
+  function marker(day: Date) {
+    const range = item
+      ? layoutDay([item], day)[0]
+      : slot && !slot.lastDay && isSameDay(day, slot.date)
+        ? slot
+        : null
+    if (!range || !range.end) return null
+    return (
+      <div
+        className={css.marker}
+        data-preview={ghost ? 'move' : 'select'}
+        data-color={palette(item?.maNhom ?? null)}
+        style={position(range.start, range.end)}
+        aria-hidden
+      >
+        <time>
+          {clock(range.start)} – {clock(range.end)}
+        </time>
+        {range.end - range.start >= 50 && <strong>{item?.tieuDe ?? 'Sự kiện mới'}</strong>}
+      </div>
+    )
+  }
   useLayoutEffect(() => {
     const el = panel.current!
     el.scrollTop = 7 * parseFloat(getComputedStyle(el).getPropertyValue('--hour-height'))
@@ -176,6 +205,18 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
       <button
         key={event.maSuKien}
         data-id={event.maSuKien}
+        data-editable={!!s && c.canEdit(event)}
+        data-lifted={event.maSuKien === item?.maSuKien}
+        onPointerDown={s ? (e) => begin(e, s) : undefined}
+        onPointerMove={
+          s && c.canEdit(event)
+            ? (e) => {
+                if (e.buttons || e.pointerType === 'touch') return
+                const rect = e.currentTarget.getBoundingClientRect()
+                e.currentTarget.dataset.edge = editMode(s, e.clientY - rect.top, rect.height, false)
+              }
+            : undefined
+        }
         className={css.event}
         style={s ? position(s.start, s.end, s.lane, s.lanes) : undefined}
         aria-label={describe(event)}
@@ -193,7 +234,22 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
     )
   }
   return (
-    <section className={css.panel} ref={panel} aria-label="Lưới lịch">
+    <section className={css.panel} ref={panel} aria-label="Lưới lịch" {...handlers}>
+      {ghost &&
+        item &&
+        createPortal(
+          <div
+            ref={floating}
+            className={css.ghost}
+            data-color={palette(item.maNhom)}
+            style={ghost}
+            aria-hidden
+          >
+            <time>{timeLabel(item)}</time>
+            <strong>{item.tieuDe}</strong>
+          </div>,
+          document.body,
+        )}
       <div className={css.grid} style={style} data-week={c.view === 'Tuần'}>
         <div className={css.head}>
           <small>GMT+7</small>
@@ -202,7 +258,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
           ))}
           <Orbit />
         </div>
-        <div className={css.all}>
+        <div className={css.all} data-all-day="">
           <div>Cả ngày</div>
           {days.map((day) => {
             const items = c.visible.filter((e) => e.allDay && onDay(e, day))
@@ -210,9 +266,17 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
               <div
                 key={dayKey(day)}
                 data-date={dayKey(day)}
+                onPointerDown={(e) => begin(e, 'all')}
                 data-active={isSameDay(day, c.date)}
                 data-weekend={isWeekend(day)}
               >
+                {slot?.lastDay &&
+                  dayKey(day) >= dayKey(slot.date) &&
+                  dayKey(day) <= slot.lastDay && (
+                    <div className={css.marker} data-preview="" data-color="personal" aria-hidden>
+                      Sự kiện mới
+                    </div>
+                  )}
                 {items.length > 1 ? (
                   <button className={css.more} onClick={() => more(items, day)}>
                     {items.length} sự kiện
@@ -240,23 +304,23 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
               data-active={isSameDay(day, c.date)}
               data-weekend={isWeekend(day)}
             >
-              {create &&
-                hours.map((h) => (
-                  <button
-                    key={'slot' + h}
-                    className={css.slot}
-                    tabIndex={h === 9 ? 0 : -1}
-                    aria-label={'Tạo lúc ' + clock(h * 60) + ' ngày ' + format(day, 'dd/MM')}
-                    onClick={() => create(day, h)}
-                    onKeyDown={(e) => {
-                      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-                      if (step) {
-                        e.preventDefault()
-                        e.currentTarget.parentElement?.querySelectorAll('button')[h + step]?.focus()
-                      }
-                    }}
-                  />
-                ))}
+              {hours.map((h) => (
+                <button
+                  key={'slot' + h}
+                  className={css.slot}
+                  tabIndex={h === 9 ? 0 : -1}
+                  aria-label={'Tạo lúc ' + clock(h * 60) + ' ngày ' + format(day, 'dd/MM')}
+                  onPointerDown={(e) => begin(e, 'slot')}
+                  onClick={() => create({ date: day, start: h * 60 })}
+                  onKeyDown={(e) => {
+                    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+                    if (step) {
+                      e.preventDefault()
+                      e.currentTarget.parentElement?.querySelectorAll('button')[h + step]?.focus()
+                    }
+                  }}
+                />
+              ))}
               {blocks(layoutDay(c.visible, day)).map((group) => {
                 const s = group[0]
                 if (group.length === 1) return card(s.event, s)
@@ -280,6 +344,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
                   </button>
                 )
               })}
+              {marker(day)}
               {isSameDay(day, today) && <i aria-hidden>✦</i>}
             </div>
           ))}

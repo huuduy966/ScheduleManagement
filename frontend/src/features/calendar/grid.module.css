@@ -379,6 +379,124 @@
   width: 100%;
   height: var(--hour-height);
 }
+.day,
+.all {
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.slot,
+.all > div[data-date] {
+  cursor: crosshair;
+}
+.event[data-editable='true'] {
+  cursor: grab;
+}
+.event[data-edge='start'],
+.event[data-edge='end'] {
+  cursor: ns-resize;
+}
+.event[data-lifted='true'] {
+  opacity: 0.32;
+  outline: none;
+}
+.day:has(.marker) {
+  --base: linear-gradient(color-mix(in srgb, var(--color-orbit) 7%, transparent), transparent);
+}
+/* Giữ hai mép đứng yên để có thể kéo tiếp ngay khi thả. */
+.event[data-dropped] {
+  animation: settle var(--duration-drop) var(--ease-calendar);
+}
+@keyframes settle {
+  from {
+    border-color: var(--mark);
+    box-shadow:
+      0 6px 16px var(--shadow-color),
+      0 0 0 3px var(--stroke);
+  }
+  68% {
+    box-shadow:
+      0 1px 3px var(--shadow-color),
+      0 0 0 1px var(--stroke);
+  }
+}
+.panel[data-drag='move'] * {
+  cursor: grabbing;
+}
+.panel[data-drag='start'] *,
+.panel[data-drag='end'] * {
+  cursor: ns-resize;
+}
+.panel[data-drag='create'] * {
+  cursor: crosshair;
+}
+.marker,
+.ghost {
+  pointer-events: none;
+  overflow: hidden;
+  color: var(--ink);
+  border-radius: var(--radius-event);
+  font-size: var(--size-event);
+  line-height: 1.4;
+  padding: 3px 7px;
+  animation: lift var(--duration-hover) var(--ease-calendar);
+}
+.marker {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  z-index: 2;
+  border: 1px dashed var(--mark);
+  background: color-mix(in srgb, var(--fill) 86%, transparent);
+  box-shadow: inset 3px 0 var(--mark);
+}
+.marker[data-preview='move'] {
+  color: transparent;
+  background: color-mix(in srgb, var(--mark) 14%, transparent);
+}
+.marker strong,
+.ghost strong {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 500;
+}
+.marker time,
+.ghost time {
+  font-size: var(--size-time);
+  font-variant-numeric: tabular-nums;
+}
+.all > div[data-date] {
+  position: relative;
+}
+.all .marker {
+  inset: 4px;
+  display: grid;
+  align-items: center;
+}
+.ghost {
+  position: fixed;
+  z-index: 10;
+  background: var(--fill);
+  border: 1px solid var(--mark);
+  box-shadow: 0 10px 26px var(--shadow-color);
+  transform: translateY(-5px) rotate(-0.6deg);
+}
+.ghost strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ghost {
+    transform: none;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0.5;
+    scale: 0.98;
+  }
+}
 .panel {
   scroll-padding-top: calc(var(--calendar-header-height) + 54px);
 }
