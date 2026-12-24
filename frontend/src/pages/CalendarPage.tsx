@@ -34,7 +34,7 @@ export default function CalendarPage() {
   const [db] = useState(() => createMock(fixtures()))
   const [user, setUser] = useState(101)
   if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản FE-4 chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
+    return <p role="alert">Bản thử chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
   return <Session key={user} db={db} user={user} setUser={setUser} />
 }
 function Session({
@@ -47,6 +47,8 @@ function Session({
   setUser: (id: number) => void
 }) {
   const calendar = useCalendar(db, user)
+  const { change } = calendar
+  const { undo, clear } = change
   const narrow = useNarrow()
   const [expanded, setExpanded] = useState(initialSidebar)
   const [drawer, setDrawer] = useState(false)
@@ -56,26 +58,43 @@ function Session({
   const [expired, setExpired] = useState(false)
   const [query, setQuery] = useState('')
   useEffect(() => {
+    if (change.pending || change.notice) setNotice('')
+  }, [change.pending, change.notice])
+  useEffect(() => {
     if (!narrow) setDrawer(false)
   }, [narrow])
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
       if (
-        e.key.toLowerCase() === 'n' &&
-        !e.metaKey &&
-        !e.ctrlKey &&
-        !e.altKey &&
-        !e.isComposing &&
-        !panel &&
-        !drawer &&
-        !document.querySelector('dialog[open]') &&
-        !e.repeat
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.repeat ||
+        panel ||
+        drawer ||
+        document.querySelector('dialog[open],[data-drag]') ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input,textarea,select')))
       )
+        return
+      if (
+        undo &&
+        (e.ctrlKey || e.metaKey) &&
+        !e.shiftKey &&
+        !e.altKey &&
+        e.key.toLowerCase() === 'z'
+      ) {
+        e.preventDefault()
+        void undo()
+        return
+      }
+      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        clear()
         setPanel('Tạo mới')
+      }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [panel, drawer])
+  }, [panel, drawer, undo, clear])
   function toggle() {
     if (narrow) {
       setDrawer(!drawer)
@@ -105,6 +124,8 @@ function Session({
     [refresh],
   )
   function show(panel: CalendarItem | string) {
+    if (typeof panel !== 'string' && panel.maSuKien === change.pending) return
+    clear()
     setPanel(panel)
     setNotice('')
   }
@@ -112,6 +133,7 @@ function Session({
   const matches = calendar.visible.filter((e) =>
     e.tieuDe.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')),
   )
+  if (change.expired) return <p role="alert">Phiên đăng nhập đã hết hạn.</p>
   if (expired) return <p role="alert">{notice}</p>
   return (
     <div className={css.layout}>
@@ -127,7 +149,7 @@ function Session({
           expanded={narrow ? drawer : expanded}
           search={() => {
             setQuery('')
-            setPanel('Tìm kiếm')
+            show('Tìm kiếm')
           }}
         />
         {calendar.error ? (
@@ -139,7 +161,6 @@ function Session({
           <CalendarGrid
             calendar={calendar}
             show={show}
-            finish={finish}
             create={(selection) => {
               setSlot(selection)
               show('Tạo mới')
@@ -162,7 +183,20 @@ function Session({
           <Sidebar calendar={calendar} close={closeDrawer} show={show} />
         </Modal>
       )}
-      {notice && <Toast message={notice} />}
+      {!panel &&
+        !drawer &&
+        (change.pending ? (
+          <Toast key="saving" message="Đang lưu thay đổi…" pending />
+        ) : change.notice && !calendar.loading ? (
+          <Toast
+            key={change.notice.text}
+            message={change.notice.text}
+            undo={undo}
+            failed={change.notice.failed}
+          />
+        ) : (
+          notice && <Toast key={notice} message={notice} />
+        ))}
       {panel === 'Tạo mới' ? (
         <QuickCreate
           calendar={calendar}

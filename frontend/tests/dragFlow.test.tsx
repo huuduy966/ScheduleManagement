@@ -16,10 +16,9 @@ test('F5.2 F5.3 hủy, mất capture, không đổi ô: 0 lần ghi. Thả hợp
   vi.setSystemTime(new Date('2026-12-16T13:25:00+07:00'))
   const db = createMock(fixtures())
   const create = vi.fn()
-  const finish = vi.fn()
   function Grid() {
     const calendar = useCalendar(db, 101)
-    return <CalendarGrid calendar={calendar} create={create} show={vi.fn()} finish={finish} />
+    return <CalendarGrid calendar={calendar} create={create} show={vi.fn()} />
   }
   render(<Grid />)
   const card = await screen.findByRole('button', { name: /Học phát triển phần mềm/ })
@@ -57,7 +56,11 @@ test('F5.2 F5.3 hủy, mất capture, không đổi ô: 0 lần ghi. Thả hợp
   expect(writes()).toHaveLength(0)
   up(240)
   up(240)
-  await waitFor(() => expect(finish).toHaveBeenCalledTimes(1))
+  await waitFor(() =>
+    expect(
+      screen.getByRole('button', { name: /Học phát triển phần mềm.*09:00 – 11:00/ }),
+    ).toBeTruthy(),
+  )
   expect(writes()).toHaveLength(1)
   expect(writes()[0]).toMatchObject({
     method: 'PUT',

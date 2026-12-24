@@ -12,6 +12,11 @@ export const zone = 'Asia/Ho_Chi_Minh'
 export const views = ['Ngày', 'Tuần', 'Tháng'] as const
 export type View = (typeof views)[number]
 export const dayKey = (date: Date) => format(date, 'yyyy-MM-dd')
+export function clock(minutes: number) {
+  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
+}
+export const timeLabel = (item: { allDay: boolean; start: number; end: number }) =>
+  item.allDay ? 'Cả ngày' : clock(item.start) + ' – ' + clock(item.end)
 const monday = { weekStartsOn: 1 } as const
 export function monthDays(date: Date) {
   return eachDayOfInterval({

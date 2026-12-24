@@ -15,7 +15,6 @@ type Props = {
   calendar: Calendar
   show: (event: CalendarItem) => void
   create: (slot: Slot) => void
-  finish: (notice: string, status?: number) => void
 }
 type More = (items: CalendarItem[], date: Date) => void
 const hours = Array.from({ length: 24 }, (_, i) => i)
@@ -146,11 +145,11 @@ function position(start: number, end: number, lane = 0, lanes = 1): CSSPropertie
     right: lane === 0 && lanes === 2 ? 'calc(50% + 2px)' : undefined,
   }
 }
-function TimeGrid({ calendar: c, show, more, create, finish }: Props & { more: More }) {
+function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
   const { today, now } = c
   const days = c.view === 'Ngày' ? [c.date] : c.week
   const panel = useRef<HTMLElement>(null)
-  const { begin, preview, handlers, floating } = useEventDrag(panel, c, create, finish)
+  const { begin, preview, handlers, floating } = useEventDrag(panel, c, create)
   const { slot, item, ghost } = preview ?? {}
   function marker(day: Date) {
     const range = item
@@ -205,6 +204,8 @@ function TimeGrid({ calendar: c, show, more, create, finish }: Props & { more: M
       <button
         key={event.maSuKien}
         data-id={event.maSuKien}
+        disabled={c.change.pending === event.maSuKien}
+        aria-busy={c.change.pending === event.maSuKien}
         data-editable={!!s && c.canEdit(event)}
         data-lifted={event.maSuKien === item?.maSuKien}
         onPointerDown={s ? (e) => begin(e, s) : undefined}
@@ -359,19 +360,24 @@ function TimeGrid({ calendar: c, show, more, create, finish }: Props & { more: M
   )
 }
 export function CalendarGrid(props: Props) {
-  const [list, setList] = useState<{ items: CalendarItem[]; date: Date }>()
-  const more: More = (items, date) => setList({ items, date })
+  const [list, setList] = useState<{ ids: number[]; date: Date }>()
+  const more: More = (items, date) => setList({ ids: items.map((item) => item.maSuKien), date })
+  const entries = list
+    ? props.calendar.visible.filter(
+        (item) => list.ids.includes(item.maSuKien) && onDay(item, list.date),
+      )
+    : []
   const View = props.calendar.view === 'Tháng' ? MonthView : TimeGrid
   return (
     <>
       <View {...props} more={more} />
-      {list && (
+      {list && entries.length > 0 && (
         <Dialog
           label={'Lịch ngày ' + format(list.date, 'dd/MM/yyyy')}
           onClose={() => setList(undefined)}
         >
           <div className={css.list}>
-            {list.items.map((e) => (
+            {entries.map((e) => (
               <Button
                 key={e.maSuKien}
                 data-id={e.maSuKien}

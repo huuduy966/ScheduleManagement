@@ -14,7 +14,7 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Bản FE-5a dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+Bản FE-5b dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
 
 - Muốn xem đúng tuần Astral, bấm bánh răng cạnh tên ở cuối thanh bên rồi chọn **Mở tuần mẫu 14–20/12/2026**. Nút **Hôm nay** đưa bạn về ngày thực. Chỉ bài kiểm thử ảnh cố định đồng hồ lúc 13:25.
 - Thử **Kỳ trước** từ tuần mẫu để xem ngày 09/12 có năm lịch trùng, một ca trực qua đêm và hai lịch ngoài giờ. Chuyển sang **Tháng** để thử nút **+n** và lịch nghỉ kéo dài từ 31/12 tới hết 01/01.
@@ -25,7 +25,8 @@ Giờ nhập trên lưới luôn theo GMT+7. Tên múi giờ lưu kèm sự ki�
 
 ## Thử kéo thả trong Ngày và Tuần
 
-- Kéo giữa thẻ để dời giờ hoặc đổi ngày trong cùng lịch. Kéo mép trên hoặc dưới để đổi một mốc. Khi thả hợp lệ, lịch mẫu cập nhật ngay. Nhấn Esc trước khi thả để hủy. Chưa có Hoàn tác sau lưu.
+- Kéo giữa thẻ để dời giờ hoặc đổi ngày trong cùng lịch. Kéo mép trên hoặc dưới để đổi một mốc. Nhấn Esc trước khi thả để hủy mà không ghi dữ liệu.
+- Khi đã lưu, bấm **Hoàn tác** trên thông báo trong 4,4 giây hoặc dùng **Ctrl+Z** (macOS dùng **Cmd+Z**). Phím tắt vẫn dùng được khi thông báo đã ẩn, cho lần kéo vừa lưu. Đổi kỳ, bộ lọc, tài khoản, mở form hoặc bắt đầu kéo tiếp sẽ bỏ lượt hoàn tác cũ. Xóa chỉ có bước xác nhận.
 - Kéo trên vùng trống theo cả hai hướng để mở form với khoảng đã chọn. Kéo ngang trên hàng **Cả ngày** để chọn nhiều ngày. Chỉ tạo sau khi bấm **Lưu**.
 - Trên màn hình cảm ứng, vuốt để cuộn hoặc giữ khoảng 350 ms rồi kéo. Đưa con trỏ sát mép để tự cuộn. Với chuột, di chuyển dưới 6 px vẫn là click.
 - Bước kéo là 15 phút. Dời thẻ giữ nguyên thời lượng, kể cả thẻ 10 phút hoặc qua đêm. Để nhập chính xác từng phút, mở thẻ rồi chọn **Chỉnh sửa**. Thẻ chỉ xem, thẻ cả ngày và nút gom nhiều lịch không có tay kéo.
@@ -43,6 +44,8 @@ Giờ nhập trên lưới luôn theo GMT+7. Tên múi giờ lưu kèm sự ki�
 | Thẻ và lưới giờ | `features/calendar/CalendarGrid.tsx` và `grid.module.css` |
 | Ngưỡng kéo, bước phút, tính khoảng và hai mép | `features/calendar/drag.ts` |
 | Bắt con trỏ, tự cuộn, hủy và lưu khi thả | `features/calendar/useEventDrag.ts` |
+| Ghi giờ, kiểm tra trước khi hoàn tác và đối chiếu sau mất mạng | `features/calendar/useTimeChange.ts` |
+| Nút Hoàn tác, thời gian hiển thị và hiệu ứng thông báo | `components/ui/Feedback.tsx`, `ui.module.css` và `--duration-notice` ở `styles/motion.css` |
 | Thời gian đặt thẻ | `styles/motion.css`, sửa `--duration-drop` |
 | Tính ngày, chia thẻ qua đêm, xếp làn | `features/calendar/calendarDates.ts` và `calendarLayout.ts` |
 | Tạo, sửa, xóa, chọn người xem | `features/events/EventForm.tsx`, `EventDetails.tsx`, `ViewerPicker.tsx` |

@@ -195,7 +195,16 @@
 }
 .toast {
   position: fixed;
-  bottom: 24px;
+  bottom: 26px;
+  display: flex;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  box-shadow: 0 5px 24px var(--shadow-color);
+  animation: notice var(--duration-notice) var(--ease-calendar);
   left: 50%;
   transform: translateX(-50%);
   border-radius: var(--radius-button);
@@ -203,6 +212,43 @@
   background: var(--text-primary);
   color: var(--bg-app);
   z-index: 10;
+}
+.toast:has(button) {
+  padding: 2px 12px 2px 16px;
+}
+.toast button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  white-space: nowrap;
+  font-weight: 600;
+  min-height: 40px;
+  color: inherit;
+}
+.toast button:hover {
+  text-decoration: underline;
+}
+.toast button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+  border-radius: var(--radius-button);
+}
+@keyframes notice {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+@media (max-width: 700px) {
+  .toast {
+    bottom: calc(56px + env(safe-area-inset-bottom));
+    font-size: 12px;
+    gap: 8px;
+  }
+  .toast button {
+    min-height: 44px;
+  }
 }
 @media (max-width: 1120px) {
   .segment {

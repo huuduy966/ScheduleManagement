@@ -11,15 +11,11 @@ import {
 } from 'date-fns'
 import { type CalendarId } from '../../mocks/fixtures'
 import type { MockCalendar } from '../../mocks/eventService'
-import { localParts, visibleRange, type View } from './calendarDates'
+import { dayKey, localParts, visibleRange, type View } from './calendarDates'
+import { useTimeChange } from './useTimeChange'
 import { project, type CalendarItem } from './calendarLayout'
 import { isProblem, message } from '../../services/eventService'
-export { monthDays, views } from './calendarDates'
-export function clock(minutes: number) {
-  return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
-}
-export const timeLabel = (item: CalendarItem) =>
-  item.allDay ? 'Cả ngày' : clock(item.start) + ' – ' + clock(item.end)
+export { clock, timeLabel, monthDays, views } from './calendarDates'
 export const weekday = (date: Date) => (date.getDay() ? 'Thứ ' + (date.getDay() + 1) : 'CN')
 export const monthTitle = (day: Date) => format(day, "'Tháng' M, yyyy")
 const monday = { weekStartsOn: 1 } as const
@@ -39,7 +35,7 @@ export function useCalendar(db: MockCalendar, user: number) {
   )
   const [hidden, setHidden] = useState<CalendarId[]>([])
   const [revision, setRevision] = useState(0)
-  const refresh = useCallback(() => setRevision((n) => n + 1), [])
+  const reload = useCallback(() => setRevision((n) => n + 1), [])
   const personal = useMemo(() => db.personal(user), [db, user])
   const groups = useMemo(() => db.groups(user), [db, user])
   const range = visibleRange(view, date)
@@ -98,8 +94,23 @@ export function useCalendar(db: MockCalendar, user: number) {
   function canEdit(item: CalendarItem) {
     return item.maNhom == null ? item.maNguoiTao === user : db.canManage(user, item.maNhom)
   }
+  const change = useTimeChange({
+    scope: JSON.stringify([user, view, dayKey(date), hidden]),
+    personal,
+    groups,
+    canEdit,
+    reload,
+    ready: ready && !result.error,
+    visible,
+  })
+  const { clear } = change
+  const refresh = useCallback(() => {
+    clear()
+    reload()
+  }, [clear, reload])
 
   return {
+    change,
     canEdit,
     date,
     setDate,

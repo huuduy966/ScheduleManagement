@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { Undo2, X } from 'lucide-react'
 import { Button, IconButton } from './Controls'
 import css from './ui.module.css'
 
@@ -126,15 +126,32 @@ export function Popover({ label, children }: { label: string; children: ReactNod
     </>
   )
 }
-export function Toast({ message }: { message: string }) {
+type ToastProps = { message: string; undo?: () => void; pending?: boolean; failed?: boolean }
+export function Toast({ message, undo, pending, failed }: ToastProps) {
   const [visible, setVisible] = useState(true)
+  const [paused, setPaused] = useState(false)
+  const duration = undo ? 4400 : 3500
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(false), 3500)
+    if (paused || pending) return
+    const timer = setTimeout(() => setVisible(false), duration)
     return () => clearTimeout(timer)
-  }, [])
+  }, [duration, paused, pending])
   return visible ? (
-    <div role="status" className={css.toast}>
-      {message}
+    <div
+      role={failed ? 'alert' : 'status'}
+      className={css.toast}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={(e) => setPaused(e.currentTarget.contains(document.activeElement))}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <span>{message}</span>
+      {undo && (
+        <button type="button" aria-keyshortcuts="Control+z Meta+z" onClick={undo}>
+          <Undo2 size={16} aria-hidden />
+          Hoàn tác
+        </button>
+      )}
     </div>
   ) : null
 }

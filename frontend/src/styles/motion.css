@@ -9,6 +9,7 @@
   --duration-detail: 290ms;
   --duration-close: 165ms;
   --duration-drop: 245ms;
+  --duration-notice: 170ms;
   --duration-theme: 570ms;
   --ease-calendar: cubic-bezier(0.32, 0.04, 0.12, 1);
   --ease-sidebar: cubic-bezier(0.24, 0.78, 0.24, 1);

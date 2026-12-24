@@ -6,11 +6,10 @@ import {
   type RefObject,
 } from 'react'
 import { parseISO } from 'date-fns'
-import { isProblem, message } from '../../services/eventService'
 import type { Slot } from '../events/draft'
 import type { Calendar } from './useCalendar'
 import type { CalendarItem, Segment } from './calendarLayout'
-import { changeTime, editMode, gesture, holdMs, saveChange, scrollSpeed, selection } from './drag'
+import { changeTime, editMode, gesture, holdMs, scrollSpeed, selection } from './drag'
 
 type Preview = {
   slot?: Slot
@@ -23,49 +22,31 @@ export function useEventDrag(
   panel: RefObject<HTMLElement | null>,
   calendar: Calendar,
   create: (slot: Slot) => void,
-  finish: (notice: string, status?: number) => void,
 ) {
   const [preview, setPreview] = useState<Preview>()
   const floating = useRef<HTMLDivElement>(null)
-  const dropped = useRef<number>(undefined)
   const cancel = useRef<() => void>(undefined)
   const blockClick = useRef(false)
-  const saving = useRef(false)
+  const { change } = calendar
   useLayoutEffect(
     () => () => cancel.current?.(),
     [calendar.view, calendar.date, calendar.hidden, calendar.user],
   )
   // Chỉ chạy hiệu ứng đặt thẻ khi danh sách đã được nạp lại sau PUT.
   useLayoutEffect(() => {
-    if (calendar.loading || !dropped.current) return
-    const cards = panel.current?.querySelectorAll<HTMLElement>(
-      '[data-id="' + dropped.current + '"]',
-    )
-    dropped.current = undefined
+    const id = change.notice?.landed
+    if (calendar.loading || !id || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return
+    const cards = panel.current?.querySelectorAll<HTMLElement>('[data-id="' + id + '"]')
     cards?.forEach((card) => {
       card.dataset.dropped = ''
       card.addEventListener('animationend', () => delete card.dataset.dropped, { once: true })
     })
-  }, [calendar.loading, calendar.visible, panel])
-
-  async function save(item: CalendarItem) {
-    if (saving.current || !calendar.canEdit(item)) return
-    saving.current = true
-    try {
-      await saveChange(item.maNhom == null ? calendar.personal : calendar.groups, item)
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        dropped.current = item.maSuKien
-      finish('Đã cập nhật giờ sự kiện.')
-    } catch (error) {
-      if (isProblem(error)) finish(message(error), error.status)
-      else finish('Chưa rõ kết quả cập nhật. Hãy kiểm tra lại lịch.')
-    } finally {
-      saving.current = false
-    }
-  }
+  }, [calendar.loading, change.notice, panel])
 
   function begin(e: ReactPointer<HTMLElement>, source: Source) {
-    if (!e.isPrimary || e.button !== 0 || cancel.current || saving.current) return
+    if (!e.isPrimary || e.button !== 0 || cancel.current || change.pending || calendar.loading)
+      return
     const el = e.currentTarget
     const root = panel.current!
     const whole = source === 'all'
@@ -160,6 +141,7 @@ export function useEventDrag(
           : 0
     }
     function activate() {
+      change.clear()
       active = true
       blockClick.current = true
       el.setPointerCapture(id)
@@ -198,7 +180,8 @@ export function useEventDrag(
       const drop = active ? destination() : undefined
       stop()
       if (drop?.slot) create(drop.slot)
-      if (drop?.item && drop.item !== segment?.event) void save(drop.item)
+      if (segment && drop?.item && drop.item !== segment.event)
+        void change.move(segment.event, drop.item)
     }
     function lost(event: PointerEvent) {
       if (event.pointerId === id) abort()
