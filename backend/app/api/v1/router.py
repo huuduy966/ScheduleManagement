@@ -1,4 +1,8 @@
 from fastapi import APIRouter
 
+from app.api.v1.auth import router as auth_router
+from app.api.v1.personal import router as personal_router
+
 router = APIRouter()
-# Đăng ký router nghiệp vụ ở đây. main.py đã thêm tiền tố /api.
+router.include_router(auth_router)
+router.include_router(personal_router)

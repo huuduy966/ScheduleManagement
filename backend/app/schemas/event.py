@@ -40,9 +40,8 @@ def _kiem_tra_nguoi_xem(che_do: CheDoXem | None, nguoi_xem: list[int] | None) ->
 
 
 class UpdateEventRequest(Schema):
-    model_config = ConfigDict(json_schema_extra=_time_schema)
 
-    tieu_de: Ten
+    tieu_de: Ten | None = None
     mo_ta: str | None = None
     # AwareDatetime bắt buộc có múi giờ, ví dụ 2026-12-25T09:00:00+07:00
     gio_bat_dau: AwareDatetime | None = None
@@ -71,7 +70,10 @@ class UpdateEventRequest(Schema):
         ngay = (self.ngay_bat_dau, self.ngay_ket_thuc)
         theo_gio = None not in gio and ngay == (None, None)
         ca_ngay = None not in ngay and gio == (None, None)
-        if not (theo_gio or ca_ngay):
+        has_time = bool(self.model_fields_set & {"gio_bat_dau", "gio_ket_thuc", "ngay_bat_dau", "ngay_ket_thuc"})
+        if not self.model_fields_set or ("tieu_de" in self.model_fields_set and self.tieu_de is None):
+            raise ValueError("Cần ít nhất một trường hợp lệ.")
+        if has_time and not (theo_gio or ca_ngay):
             raise PydanticCustomError(
                 "THOI_GIAN_KHONG_HOP_LE",
                 "Cần đúng một cặp thời gian theo giờ hoặc một cặp ngày.")
@@ -88,10 +90,14 @@ class UpdateEventRequest(Schema):
 
 
 class CreateEventRequest(UpdateEventRequest):
+    model_config = ConfigDict(json_schema_extra=_time_schema)
+    tieu_de: Ten
     ma_nhom: int | None = None  # có giá trị khi tạo sự kiện nhóm
 
     @model_validator(mode="after")
     def kiem_tra_nhom(self):
+        if self.gio_bat_dau is None and self.ngay_bat_dau is None:
+            raise ValueError("Cần một cặp thời gian.")
         if self.ma_nhom is not None and self.che_do_xem == CheDoXem.RiengTu:
             raise PydanticCustomError(
                 "CHE_DO_XEM_KHONG_HOP_LE", "Sự kiện nhóm không dùng chế độ RiengTu.")

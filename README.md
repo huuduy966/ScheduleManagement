@@ -2,7 +2,9 @@
 
 Bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Nhóm mình làm lịch cá nhân, lịch nhóm, ghi chú công việc và đồng bộ với Google Calendar.
 
-**Hiện đã có khung FastAPI, 7 bảng PostgreSQL và các DTO của phần 4.2.** Sau khi chạy xong, mở [health](http://127.0.0.1:8000/health). Thấy `{"status":"ok"}` là server đã lên. [Swagger](http://127.0.0.1:8000/docs) có thể hiện `No operations defined in spec!` vì nhóm chưa ghép router nghiệp vụ. Để kiểm tra cả database, chạy bộ test ở bước 3.
+Hiện tại đã có khung FastAPI, kết nối PostgreSQL và API đăng ký, đăng nhập. **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. Mở [Swagger](http://127.0.0.1:8000/docs) để thử các API.
+
+
 
 ### Nếu đã cài bản trước
 
@@ -125,18 +127,27 @@ Làm xong bấm **Ctrl+C** để tắt API, rồi gõ `deactivate` để thoát 
 |---|---|
 | Khánh · 4.1 và 4.5 | [Router chung](backend/app/api/v1/router.py) và [các tầng dịch vụ](backend/app/services). Mình phụ trách khung, nhóm, lịch nhóm và phân quyền. |
 | Thanh Hiếu · 4.2 | Dùng lại `Base` trong [database.py](backend/app/core/database.py). Viết model ở [models](backend/app/models), DTO ở [schemas](backend/app/schemas). Nhớ import model trong [models/__init__.py](backend/app/models/__init__.py) để Alembic nhận ra bảng mới. |
-| Duy · 4.3 và 4.4 | Ghép JWT vào [get_current_user](backend/app/core/dependencies.py). Hiện hàm này trả 401 cho đến khi có xác thực thật. Phần sự kiện và ghi chú cá nhân dùng chung đường dẫn với lịch nhóm, hai đứa mình thống nhất trước khi thêm router nhé. |
+| Duy · 4.3 và 4.4 | Xem xác thực JWT tại [get_current_user](backend/app/core/dependencies.py). Phần sự kiện và ghi chú cá nhân dùng chung đường dẫn với lịch nhóm, hai đứa mình thống nhất trước khi thêm router nhé. |
 | Bá Hiếu · 4.6 | Đặt phần kết nối Google Calendar ở [utility](backend/app/services/utility). Để ý quy ước ngày kết thúc và lúc gửi lịch giới hạn ở dưới. |
 | Huế · 4.7 | Mở [Swagger](http://127.0.0.1:8000/docs) để xem API đã ghép. Frontend đang được phép gọi từ `http://localhost:5173`. Nếu dùng cổng khác, thêm địa chỉ vào `CORS_ORIGINS` trong `.env` rồi khởi động lại API. |
 
 ### Ghép phần của mình vào khung
 
-- **Thêm API.** Khai báo đường dẫn tương đối, ví dụ `/groups`. Đăng ký router ở [router.py](backend/app/api/v1/router.py). Dù thư mục vẫn tên `v1`, [main.py](backend/app/main.py) đã gắn `/api` một lần nên URL là `/api/groups`. Xem [mẫu trong pytest](backend/tests/foundation/test_http.py) để khai báo DTO, mã trả về và Bearer. Các đường dẫn `_test` chỉ có trong test.
-- **Xác thực.** Chỉ ba lệnh POST đăng ký, đăng nhập và làm mới token ở `/api/auth/register`, `/api/auth/login` và `/api/auth/refresh` được gọi công khai. Các API nghiệp vụ còn lại dùng `Depends(get_current_user)`. Trong lúc chờ JWT thật, hàm này trả 401. Chỉ thay danh tính trong test.
-- **Đặt tên.** Ví dụ cột `"Groups"."MaTruongNhom"` tương ứng với `ma_truong_nhom` trong Python và `maTruongNhom` trong JSON. Dùng lại [DTO của nhóm](backend/app/schemas), lưu ý `maND` viết hoa cả ND. Khi tự chuyển DTO thành JSON, dùng `model_dump(mode="json", by_alias=True)`.
-- **Đọc và ghi.** Viết router bằng `def`, lấy Session qua `Depends(get_db)`. Entity chỉ `flush()` khi cần. Task điều phối rồi `commit()` hoặc `rollback()`. Gọi Google sau khi kết thúc giao dịch. Xem [ví dụ kiểm tra rollback](backend/tests/foundation/test_database.py).
-- **Ngày giờ.** DTO nhận đúng một cặp ngày hoặc một cặp giờ có múi giờ, chẳng hạn `2026-12-25T09:00:00+07:00`. Trong Task tạo hoặc sửa sự kiện, gọi [`check_time_order(data)`](backend/app/services/utility/date_time.py) trước khi ghi. Ngày cuối tính cả ngày đó. Lịch 25/12–25/12 hợp lệ, khi gửi Google mới đổi ngày kết thúc thành 26/12. Nếu nhập giờ, giờ kết thúc phải muộn hơn giờ bắt đầu.
-- **Lịch nhóm.** Thành viên được chỉ định vẫn thấy sự kiện `GioiHan` khi tắt lịch chung. Hiện DTO tạo sự kiện yêu cầu `danhSachNguoiXem` cho chế độ này, còn PUT viewers dùng `danhSachMaND`. Nhóm cần đối chiếu `openapi.yaml` trước khi chốt luồng cấp quyền. Đừng gửi Google khi quyền chưa lưu thành công.
+**Xác thực JWT:** Đăng ký bằng `POST /api/auth/register` với `email`, `hoTen`, `matKhau`; đăng nhập tại `POST /api/auth/login`. Dùng `accessToken` cho Bearer và `refreshToken` tại `POST /api/auth/refresh`. `GET` và `PUT /api/users/me` xem hoặc cập nhật tài khoản; đổi mật khẩu thu hồi các refresh token cũ. Cấu hình `JWT_SECRET_KEY` bí mật trong `.env`.
+
+**Liên kết Google Calendar:** Cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` và `GOOGLE_TOKEN_ENCRYPTION_KEY`. Gọi `GET /api/auth/google/link` để nhận URL, sau đó callback về `GET /api/auth/google/callback` hoặc gửi `authorizationCode`, `redirectUri`, `state` tới `POST /api/auth/google/link`. URL callback phải trùng với cấu hình Google Cloud. `DELETE /api/auth/google/link` xóa liên kết cục bộ. Đã thử liên kết với Google thật; test tự động mô phỏng Google.
+
+
+**Lịch và ghi chú cá nhân:** `/api/events` và `/api/notes` cung cấp các thao tác cá nhân. JSON dùng tên camelCase tiếng Việt theo DTO, ví dụ `tieuDe`, `ngayBatDau`, `ngayKetThuc`, `noiDung`. `GET /api/events` nhận `from`, `to` có múi giờ; ngày cuối của sự kiện cả ngày được tính bao gồm. Xóa sự kiện là xóa mềm và xóa ghi chú gắn với sự kiện. Nghiệp vụ nhóm và đồng bộ Google chưa được ghép.
+
+- **Thêm API** — [main.py](backend/app/main.py) đã gắn `/api`. Ví dụ muốn có `/api/groups` thì chỉ khai báo `/groups` rồi đăng ký router ở [api/v1/router.py](backend/app/api/v1/router.py). Xem [ví dụ khai báo Swagger](backend/tests/foundation/test_http.py) cho Bearer, `x-task-service`, `x-use-case`, `x-erd-column` và lỗi 422. Router `_test` chỉ dùng khi chạy test.
+- **Trả lỗi** — Dùng `AppError` và `error_responses` trong `services/utility/errors.py`. Lỗi trả về ProblemDetails với `maLoi`; lỗi dữ liệu sai định dạng là 400, vi phạm quy tắc nghiệp vụ là 422.
+- **Đọc và ghi dữ liệu** — Router viết bằng `def`, lấy Session qua `Depends(get_db)`. Mỗi Entity làm việc với một bảng và chỉ `flush()` khi cần. Task điều phối, `commit()` hoặc `rollback()`. Gọi Google sau khi kết thúc giao dịch SQL. Xem [ví dụ rollback](backend/tests/foundation/test_database.py).
+- **Đặt tên** — Python dùng snake_case tiếng Việt, JSON dùng camelCase theo `app/schemas`; ví dụ `ma_nguoi_tao` tương ứng `maNguoiTao`.
+- **Lịch cả ngày** — App tính cả ngày cuối. Nếu chỉ họp ngày 21/12 thì app lưu 21/12 đến 21/12. Khi gửi sang Google, adapter đổi ngày kết thúc thành 22/12. Khi đọc về thì trừ lại một ngày.
+- **Lịch nhóm** — Phần phân quyền và sự kiện `GioiHan` cần ghép với mục 4.5 trước khi xử lý hoặc gửi sang Google.
+
+- **Ngày giờ** — Task tạo và sửa sự kiện dùng [`check_time_order`](backend/app/services/utility/date_time.py); ngày cuối của sự kiện cả ngày được tính bao gồm.
 
 ### Khi API báo lỗi
 
@@ -225,3 +236,10 @@ git push -u origin HEAD
 | Test báo cảnh báo HTTPX | Với phiên bản hiện tại, Starlette có một cảnh báo về TestClient. Xem dòng tổng kết cuối để phân biệt cảnh báo với test bị lỗi. |
 
 Nếu vẫn vướng, gửi lên nhóm **lệnh vừa chạy, thư mục đang đứng và vài dòng lỗi cuối**. Nhớ che mật khẩu hoặc token trước khi chụp màn hình.
+
+
+### Cập nhật hợp đồng 4.3 và 4.4
+
+API sử dụng DTO trong `app/schemas`: tên JSON là camelCase tiếng Việt, ví dụ `hoTen`, `matKhau`, `tieuDe`, `ngayBatDau`, `maSuKien`. Lỗi dùng `application/problem+json` và `maLoi`. Đăng ký tại `POST /api/auth/register`; liên kết Google dùng `/api/auth/google/link`, callback trực tiếp là `/api/auth/google/callback`. Nếu dùng callback này, đặt đúng URL trong `GOOGLE_REDIRECT_URI` và Google Cloud.
+
+Refresh session và OAuth state/PKCE được lưu trong RAM bằng TTLCache: mất khi khởi động lại, giới hạn tương ứng 30 ngày và 10 phút, không chia sẻ giữa các tiến trình. Cần chạy một worker hoặc dùng kho lưu trữ chung nếu triển khai nhiều worker. Google refresh token vẫn được mã hóa và lưu ở Users. Khi cập nhật database hiện có, migration mới xóa hai bảng phiên tạm cũ; cần sao lưu và kiểm tra môi trường trước khi chạy migration. Lịch nhóm chưa được triển khai tại đây, các yêu cầu có `maNhom` được từ chối cho tới khi ghép nghiệp vụ nhóm.
