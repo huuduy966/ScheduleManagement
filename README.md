@@ -1,8 +1,26 @@
 # Schedule Management
 
-Repo chung của nhóm mình cho bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Bọn mình làm ứng dụng quản lý lịch cá nhân, lịch nhóm và ghi chú công việc, có đồng bộ với Google Calendar.
+Bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Nhóm mình làm lịch cá nhân, lịch nhóm, ghi chú công việc và đồng bộ với Google Calendar.
 
 Hiện tại đã có khung FastAPI, kết nối PostgreSQL và API đăng ký, đăng nhập. **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. Mở [Swagger](http://127.0.0.1:8000/docs) để thử các API.
+
+
+
+### Nếu đã cài bản trước
+
+Giữ lại file `.env` của máy mình. Đổi riêng dòng `API_PREFIX=/api/v1` thành `API_PREFIX=/api` rồi khởi động lại server. Lần này có thêm `email-validator` và migration tạo bảng, nên nhớ cài lại thư viện và nâng database. Mở Docker Desktop nếu dùng Docker, sau đó chạy từ thư mục gốc. Ai dùng PostgreSQL cài sẵn bỏ qua dòng đầu.
+
+```powershell
+docker compose up -d --wait db
+cd backend
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m pip check
+python -m alembic upgrade head
+python -m pytest tests/foundation tests/test_db.py -q
+```
+
+Nếu các lệnh đều chạy được thì sang luôn [bước 4](#4-bật-api).
 
 [Chạy lần đầu](#chạy-lần-đầu-trên-windows) · [Mở lại dự án](#những-lần-sau) · [Chia phần việc](#mỗi-người-bắt-đầu-từ-đâu) · [Gửi code](#gửi-code-lên-github) · [Gỡ lỗi](#nếu-chạy-chưa-được)
 
@@ -18,14 +36,14 @@ Mở PowerShell ở thư mục muốn lưu bài rồi chạy lần lượt các 
 git clone https://github.com/kyzfreal/ScheduleManagement.git
 cd ScheduleManagement
 python --version
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
 Nếu máy đã có thư mục dự án thì mở thẳng thư mục đó. Chỉ copy `.env.example` khi chưa có `.env` để tránh ghi đè cấu hình đang dùng.
 
 ### 2. Chọn một cách chạy PostgreSQL
 
-**Dùng Docker Desktop** là cách mình đã thử trên Windows. Mở Docker Desktop, chờ Docker chạy xong. Mở file `.env` nằm cạnh README này và sửa đúng hai chỗ:
+**Dùng Docker Desktop** là cách mình đã thử trên Windows. Mở Docker Desktop rồi sửa hai dòng trong file `.env` cạnh README.
 
 - Điền mật khẩu tự đặt sau `POSTGRES_PASSWORD=`.
 - Thay chữ `CHANGE_ME` trong `DATABASE_URL` bằng **chính mật khẩu vừa điền**.
@@ -68,10 +86,10 @@ Khi thấy `(.venv)` ở đầu dòng là có thể cài thư viện. Nếu chư
 python -m pip install -r requirements.txt
 python -m pip check
 python -m alembic upgrade head
-python -m pytest tests/foundation -q
+python -m pytest tests/foundation tests/test_db.py -q
 ```
 
-Ở bản khung 4.1, máy mình chạy được **29 passed**. Nếu Alembic chạy xong mà chưa thấy bảng lịch hay người dùng thì vẫn đúng ở bước này. Thanh Hiếu sẽ bổ sung các bảng ở phần 4.2.
+Sau khi nâng database, chạy `python -m alembic current` để xem revision đang dùng. Tại bản này, kết quả là `a0b513fd138b (head)`. Trong database có `Users`, `Groups`, `GroupMembers`, `ScheduleEvents`, `WorkNotes`, `EventAllowedViewers` và `GoogleSyncLogs`. Bảng `alembic_version` chỉ dùng để theo dõi migration. Bộ test `tests/foundation` kiểm tra khung, còn `tests/test_db.py` kiểm tra bảng và DTO.
 
 ### 4. Bật API
 
@@ -107,27 +125,58 @@ Làm xong bấm **Ctrl+C** để tắt API, rồi gõ `deactivate` để thoát 
 
 | Phần | Chỗ cần xem trước |
 |---|---|
-| Khánh · 4.1 và 4.5 | [Router chung](backend/app/api/router.py) và [các tầng dịch vụ](backend/app/services). Mình phụ trách khung, nhóm, lịch nhóm và phân quyền. |
+| Khánh · 4.1 và 4.5 | [Router chung](backend/app/api/v1/router.py) và [các tầng dịch vụ](backend/app/services). Mình phụ trách khung, nhóm, lịch nhóm và phân quyền. |
 | Thanh Hiếu · 4.2 | Dùng lại `Base` trong [database.py](backend/app/core/database.py). Viết model ở [models](backend/app/models), DTO ở [schemas](backend/app/schemas). Nhớ import model trong [models/__init__.py](backend/app/models/__init__.py) để Alembic nhận ra bảng mới. |
 | Duy · 4.3 và 4.4 | Xem xác thực JWT tại [get_current_user](backend/app/core/dependencies.py). Phần sự kiện và ghi chú cá nhân dùng chung đường dẫn với lịch nhóm, hai đứa mình thống nhất trước khi thêm router nhé. |
 | Bá Hiếu · 4.6 | Đặt phần kết nối Google Calendar ở [utility](backend/app/services/utility). Để ý quy ước ngày kết thúc và lúc gửi lịch giới hạn ở dưới. |
 | Huế · 4.7 | Mở [Swagger](http://127.0.0.1:8000/docs) để xem API đã ghép. Frontend đang được phép gọi từ `http://localhost:5173`. Nếu dùng cổng khác, thêm địa chỉ vào `CORS_ORIGINS` trong `.env` rồi khởi động lại API. |
 
-### Vài chỗ cần thống nhất để ghép code
+### Ghép phần của mình vào khung
 
 **Xác thực JWT:** Đăng ký bằng `POST /api/auth/register` với `email`, `hoTen`, `matKhau`; đăng nhập tại `POST /api/auth/login`. Dùng `accessToken` cho Bearer và `refreshToken` tại `POST /api/auth/refresh`. `GET` và `PUT /api/users/me` xem hoặc cập nhật tài khoản; đổi mật khẩu thu hồi các refresh token cũ. Cấu hình `JWT_SECRET_KEY` bí mật trong `.env`.
 
-**Liên kết Google Calendar:** Cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` và `GOOGLE_TOKEN_ENCRYPTION_KEY`. Gọi `GET /api/auth/google/link` để nhận URL, sau đó callback về `GET /api/auth/google/callback` hoặc gửi `authorizationCode`, `redirectUri`, `state` tới `POST /api/auth/google/link`. URL callback phải trùng với cấu hình Google Cloud. `DELETE /api/auth/google/link` xóa liên kết cục bộ. Test mô phỏng Google, chưa xác nhận liên kết thực tế.
+**Liên kết Google Calendar:** Cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` và `GOOGLE_TOKEN_ENCRYPTION_KEY`. Gọi `GET /api/auth/google/link` để nhận URL, sau đó callback về `GET /api/auth/google/callback` hoặc gửi `authorizationCode`, `redirectUri`, `state` tới `POST /api/auth/google/link`. URL callback phải trùng với cấu hình Google Cloud. `DELETE /api/auth/google/link` xóa liên kết cục bộ. Đã thử liên kết với Google thật; test tự động mô phỏng Google.
 
 
 **Lịch và ghi chú cá nhân:** `/api/events` và `/api/notes` cung cấp các thao tác cá nhân. JSON dùng tên camelCase tiếng Việt theo DTO, ví dụ `tieuDe`, `ngayBatDau`, `ngayKetThuc`, `noiDung`. `GET /api/events` nhận `from`, `to` có múi giờ; ngày cuối của sự kiện cả ngày được tính bao gồm. Xóa sự kiện là xóa mềm và xóa ghi chú gắn với sự kiện. Nghiệp vụ nhóm và đồng bộ Google chưa được ghép.
 
-- **Thêm API** — [main.py](backend/app/main.py) đã gắn `/api`. Ví dụ muốn có `/api/groups` thì chỉ khai báo `/groups` rồi đăng ký router ở [api/v1/router.py](backend/app/api/router.py). Xem [ví dụ khai báo Swagger](backend/tests/foundation/test_http.py) cho Bearer, `x-task-service`, `x-use-case`, `x-erd-column` và lỗi 422. Router `_test` chỉ dùng khi chạy test.
+- **Thêm API** — [main.py](backend/app/main.py) đã gắn `/api`. Ví dụ muốn có `/api/groups` thì chỉ khai báo `/groups` rồi đăng ký router ở [api/v1/router.py](backend/app/api/v1/router.py). Xem [ví dụ khai báo Swagger](backend/tests/foundation/test_http.py) cho Bearer, `x-task-service`, `x-use-case`, `x-erd-column` và lỗi 422. Router `_test` chỉ dùng khi chạy test.
 - **Trả lỗi** — Dùng `AppError` và `error_responses` trong `services/utility/errors.py`. Lỗi trả về ProblemDetails với `maLoi`; lỗi dữ liệu sai định dạng là 400, vi phạm quy tắc nghiệp vụ là 422.
 - **Đọc và ghi dữ liệu** — Router viết bằng `def`, lấy Session qua `Depends(get_db)`. Mỗi Entity làm việc với một bảng và chỉ `flush()` khi cần. Task điều phối, `commit()` hoặc `rollback()`. Gọi Google sau khi kết thúc giao dịch SQL. Xem [ví dụ rollback](backend/tests/foundation/test_database.py).
 - **Đặt tên** — Python dùng snake_case tiếng Việt, JSON dùng camelCase theo `app/schemas`; ví dụ `ma_nguoi_tao` tương ứng `maNguoiTao`.
 - **Lịch cả ngày** — App tính cả ngày cuối. Nếu chỉ họp ngày 21/12 thì app lưu 21/12 đến 21/12. Khi gửi sang Google, adapter đổi ngày kết thúc thành 22/12. Khi đọc về thì trừ lại một ngày.
-- **Lịch chỉ định** — POST tạo sự kiện `selected` trước, PUT danh sách người xem sau. Chỉ gửi Google khi bước hai thành công. Khi tắt lịch chung, thành viên được chỉ định vẫn xem được sự kiện đó.
+- **Lịch nhóm** — Phần phân quyền và sự kiện `GioiHan` cần ghép với mục 4.5 trước khi xử lý hoặc gửi sang Google.
+
+- **Ngày giờ** — Task tạo và sửa sự kiện dùng [`check_time_order`](backend/app/services/utility/date_time.py); ngày cuối của sự kiện cả ngày được tính bao gồm.
+
+### Khi API báo lỗi
+
+Trong Task, có thể dùng `raise AppError("KHONG_PHAI_TRUONG_NHOM")`. Ở router khai báo `responses=error_responses(400, 401, 403)` theo các tình huống thực tế. Hai hàm nằm trong [UTL-06](backend/app/services/utility/errors.py). Nếu thao tác có lỗi nghiệp vụ, thêm 422 vào danh sách.
+
+Các chỗ đang gọi `AppError(403)` vẫn chạy và trả mã chung `KHONG_DU_QUYEN`. Nếu biết nguyên nhân thì truyền mã cụ thể để giao diện báo đúng lỗi. Frontend đọc `maLoi` trong `application/problem+json`. Ví dụ khi người gọi đã đăng nhập nhưng thao tác chỉ dành cho trưởng nhóm, server trả HTTP 403 với nội dung sau.
+
+```json
+{
+  "type": "about:blank",
+  "title": "Forbidden",
+  "status": 403,
+  "detail": "Thao tác này chỉ dành cho trưởng nhóm.",
+  "maLoi": "KHONG_PHAI_TRUONG_NHOM"
+}
+```
+
+| HTTP | Khi nào gặp | Mã nhóm đang dùng |
+|---|---|---|
+| 400 | Thiếu trường, ID sai kiểu, trộn ngày và giờ | `DU_LIEU_KHONG_HOP_LE` |
+| 401 | Thiếu token hoặc token không hợp lệ | `CHUA_XAC_THUC` |
+| 403 | Thiếu quyền chung hoặc cần quyền trưởng nhóm | `KHONG_DU_QUYEN`, `KHONG_PHAI_TRUONG_NHOM` |
+| 404 | Không tìm thấy hoặc cần ẩn tài nguyên | `KHONG_TIM_THAY` |
+| 409 | Xung đột, ví dụ email đã đăng ký | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI` |
+| 422 | Sai nghiệp vụ, ví dụ kết thúc trước khi bắt đầu | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE` |
+| 500 | Lỗi xử lý ngoài dự kiến | `LOI_HE_THONG` |
+| 502 | Google không phản hồi khi đồng bộ | `LOI_GOOGLE` |
+
+Nếu đã lưu sự kiện rồi mới gặp lỗi Google, giữ sự kiện với trạng thái `ChoDongBo` hoặc `LoiDongBo` để thử lại. Khi cần thêm nguyên nhân lỗi, thêm vào bảng mã của UTL-06 và báo cho người làm giao diện.
 
 <details>
 <summary>Lệnh tạo migration cho người đang sửa model</summary>
@@ -136,7 +185,7 @@ Chạy trong `backend` sau khi đã đăng ký model. Đọc lại file mới tr
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m alembic revision --autogenerate -m "create scheduling tables"
+python -m alembic revision --autogenerate -m "describe model change"
 python -m alembic upgrade head
 python -m alembic current
 python -m alembic heads
@@ -160,7 +209,7 @@ Mọi người thay `khanh/lich-nhom` bằng tên nhánh của mình. Chỉ dùn
 ```powershell
 cd backend
 .\.venv\Scripts\Activate.ps1
-python -m pytest tests/foundation -q
+python -m pytest tests/foundation tests/test_db.py -q
 cd ..
 git status --short
 git add -p
