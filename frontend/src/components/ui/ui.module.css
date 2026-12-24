@@ -164,10 +164,12 @@
 }
 .body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding: 24px;
 }
 .body h2 {
+  overflow-wrap: anywhere;
   padding-right: 34px;
 }
 .dismiss {
@@ -213,5 +215,16 @@
   }
   .check {
     min-height: 44px;
+  }
+}
+@media (max-width: 430px) {
+  .body {
+    padding: 18px 14px;
+  }
+  .body h2 {
+    padding-right: 46px;
+  }
+  .dialog {
+    max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }

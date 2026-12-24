@@ -104,6 +104,10 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
   )
 }
 
+// Mở rộng đều hai phía cho thẻ dưới 26 phút, không sửa thời gian gốc.
+function visualStart(start: number, end: number) {
+  return Math.max(0, Math.min(start - Math.max(0, 26 - (end - start)) / 2, 1440 - 26))
+}
 // Gom cụm quá chật thành một nút. Các thẻ ngắn sát nhau cũng cần đủ chỗ bấm.
 function blocks(slices: Segment[]) {
   const groups: Segment[][] = []
@@ -112,7 +116,11 @@ function blocks(slices: Segment[]) {
     if (
       last &&
       last.some(
-        (s) => s.cluster === slice.cluster || (s.start + 24 > slice.start && s.end <= slice.start),
+        (s) =>
+          s.cluster === slice.cluster ||
+          (s.end <= slice.start &&
+            Math.max(s.end, visualStart(s.start, s.end) + 26) >
+              visualStart(slice.start, slice.end)),
       )
     )
       last.push(slice)
@@ -126,8 +134,8 @@ function blocks(slices: Segment[]) {
 }
 function position(start: number, end: number, lane = 0, lanes = 1): CSSProperties {
   return {
-    top: 'calc(var(--hour-height) * ' + Math.min(start, 1416) / 60 + ')',
-    height: 'max(22px, calc(var(--hour-height) * ' + (end - start) / 60 + ' - 2px))',
+    top: 'calc(var(--hour-height) * ' + visualStart(start, end) / 60 + ')',
+    height: 'max(24px, calc(var(--hour-height) * ' + (end - start) / 60 + ' - 2px))',
     left: lane === 1 ? 'calc(50% + 2px)' : undefined,
     right: lane === 0 && lanes === 2 ? 'calc(50% + 2px)' : undefined,
   }

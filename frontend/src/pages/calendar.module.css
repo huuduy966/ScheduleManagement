@@ -70,3 +70,27 @@
     padding-bottom: 52px;
   }
 }
+.workspace {
+  position: relative;
+}
+.state {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text-secondary);
+  background: var(--bg-dialog);
+  border: 1px solid var(--border-default);
+  padding: 6px 14px;
+  border-radius: 18px;
+  max-width: 94%;
+  width: max-content;
+  text-align: center;
+  pointer-events: none;
+}
+.results button {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  height: auto;
+  text-align: left;
+}

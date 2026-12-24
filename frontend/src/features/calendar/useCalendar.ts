@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import {
   addDays,
   addMonths,
@@ -39,7 +39,7 @@ export function useCalendar(db: MockCalendar, user: number) {
   )
   const [hidden, setHidden] = useState<CalendarId[]>([])
   const [revision, setRevision] = useState(0)
-  const refresh = () => setRevision((n) => n + 1)
+  const refresh = useCallback(() => setRevision((n) => n + 1), [])
   const personal = useMemo(() => db.personal(user), [db, user])
   const groups = useMemo(() => db.groups(user), [db, user])
   const range = visibleRange(view, date)
