@@ -1,0 +1,67 @@
+@import './themes/light.css';
+@import './themes/dark.css';
+@import './typography.css';
+@import './dimensions.css';
+@import './motion.css';
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--text-primary);
+  background: var(--bg-app);
+  font: 400 13px/1.45 var(--font-body);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.58;
+}
+button,
+a {
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 2px solid var(--color-orbit);
+  outline-offset: 2px;
+}
+svg {
+  flex: none;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-weight: 600;
+  font-size: var(--size-month);
+  line-height: 1.4;
+}
+h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+a {
+  color: var(--text-accent);
+}
+::selection {
+  background: var(--color-primary);
+  color: var(--on-primary);
+}
+[hidden] {
+  display: none !important;
+}

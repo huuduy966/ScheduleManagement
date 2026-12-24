@@ -1,0 +1,49 @@
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg-app: #f7f7f8;
+  --bg-sidebar: #f7f7f8;
+  --bg-calendar: #ffffff;
+  --bg-dialog: #ffffff;
+  --text-primary: #20212a;
+  --text-secondary: #606575;
+  --border-default: #e4e5e9;
+  --border-control: #818493;
+  --grid-hour: #ebecf0;
+  --grid-half-hour: #f6f6f9;
+  --color-primary: #6044c7;
+  --on-primary: #ffffff;
+  --color-orbit: #7959d6;
+  --text-accent: #6343c5;
+  --error: #b1223d;
+  --success: #10654f;
+  --warning: #854409;
+  --soft: #ededf0;
+  --hover: #e8e8ec;
+  --today: #f3efff;
+  --sky: #e7e3fc;
+  --sky-glow: #d5caff;
+  --weekend: #fbfbfc;
+  --shadow-color: #16152a19;
+  --scrim: #17163248;
+
+  --event-personal-mark: #8662de;
+  --event-personal-text: #513796;
+  --event-personal-bg: #f3effe;
+  --event-personal-border: #e4dafa;
+
+  --event-blue-mark: #4187dc;
+  --event-blue-text: #265897;
+  --event-blue-bg: #edf5ff;
+  --event-blue-border: #d3e5fb;
+
+  --event-green-mark: #1ca482;
+  --event-green-text: #14654f;
+  --event-green-bg: #e8f8f2;
+  --event-green-border: #c8ebde;
+
+  --event-orange-mark: #d58245;
+  --event-orange-text: #924622;
+  --event-orange-bg: #fff4e9;
+  --event-orange-border: #fae2cf;
+}

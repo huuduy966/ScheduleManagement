@@ -1,0 +1,26 @@
+import { defineConfig } from '@playwright/test'
+
+const preview = process.env.TEST_BUILD === '1'
+const baseURL = preview ? 'http://localhost:4173' : 'http://localhost:5173'
+export default defineConfig({
+  testDir: 'e2e',
+  workers: 1,
+  timeout: 60000,
+  reporter: 'list',
+  use: {
+    baseURL,
+    channel:
+      process.env.PLAYWRIGHT_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined),
+    locale: 'vi-VN',
+    timezoneId: 'Asia/Ho_Chi_Minh',
+    reducedMotion: 'reduce',
+    screenshot: 'only-on-failure',
+    video: process.env.ASTRAL_PROOF ? 'on' : 'off',
+  },
+  webServer: {
+    command: preview ? 'npm run preview' : 'npm run dev',
+    url: baseURL,
+    reuseExistingServer: false,
+    timeout: 60000,
+  },
+})
