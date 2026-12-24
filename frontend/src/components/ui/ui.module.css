@@ -228,3 +228,7 @@
     max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
 }
+.body > p,
+.body small {
+  overflow-wrap: anywhere;
+}

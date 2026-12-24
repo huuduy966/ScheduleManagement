@@ -457,3 +457,36 @@
     grid-auto-rows: minmax(164px, 1fr);
   }
 }
+.month button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.month button:first-child strong {
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  font-weight: 500;
+}
+.month [data-active='true'] button:first-child strong {
+  color: var(--on-primary);
+  background: var(--color-primary);
+  border-radius: 50%;
+}
+.month [data-outside='true'] {
+  background: var(--weekend);
+}
+@media (max-width: 700px) {
+  .month button:first-child {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+  }
+  .month button:not(:first-child) {
+    min-height: 44px;
+  }
+  .month {
+    grid-auto-rows: minmax(202px, 1fr);
+  }
+}

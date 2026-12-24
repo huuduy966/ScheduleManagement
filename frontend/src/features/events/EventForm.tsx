@@ -1,5 +1,8 @@
+import { ViewerPicker } from './ViewerPicker'
+import { calendars } from '../../mocks/fixtures'
+import type { Calendar } from '../calendar/useCalendar'
 import { useRef, useState, type FormEvent } from 'react'
-import { Button, Checkbox, Input } from '../../components/ui/Controls'
+import { Button, Checkbox, Input, Select } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { isProblem, message, type EventService } from '../../services/eventService'
 import type { CalendarItem } from '../calendar/calendarLayout'
@@ -11,6 +14,7 @@ export type Outcome = (notice: string, status?: number) => void
 type Props = {
   slot: Slot
   item?: CalendarItem
+  calendar?: Calendar
   service: EventService
   finish: Outcome
   close: () => void
@@ -21,13 +25,18 @@ export function QuickCreate(props: Props) {
 export function EventForm({
   slot,
   item,
-  service,
+  service: primary,
+  calendar,
   finish,
   close,
   quick = false,
 }: Props & { quick?: boolean }) {
   const [initial] = useState(() => initialDraft(slot, item))
   const [form, setForm] = useState(initial)
+  const service = form.maNhom != null && calendar ? calendar.groups : primary
+  const choices = calendars.filter(
+    (g) => g.maNhom == null || calendar?.db.canManage(calendar.user, g.maNhom),
+  )
   const [full, setFull] = useState(!quick)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -64,6 +73,9 @@ export function EventForm({
         (e) =>
           (!item || e.maSuKien === item.maSuKien) &&
           e.tieuDe === data.tieuDe &&
+          (data.moTa === undefined || data.moTa === e.moTa) &&
+          (data.muiGio === undefined || data.muiGio === e.muiGio) &&
+          (item != null || (data.maNhom ?? null) === (e.maNhom ?? null)) &&
           (data.ngayBatDau
             ? e.ngayBatDau === data.ngayBatDau && e.ngayKetThuc === data.ngayKetThuc
             : Date.parse(e.gioBatDau!) === Date.parse(data.gioBatDau!) &&
@@ -158,6 +170,40 @@ export function EventForm({
           )}
           {full && (
             <>
+              {!item && choices.length > 1 && (
+                <>
+                  <Select
+                    label="Lịch lưu sự kiện"
+                    value={form.maNhom ?? ''}
+                    onChange={(e) => {
+                      setError(undefined)
+                      setForm({
+                        ...form,
+                        maNhom: Number(e.target.value) || null,
+                        cheDoXem: 'CongKhai',
+                        danhSachNguoiXem: [],
+                      })
+                    }}
+                  >
+                    {choices.map((g) => (
+                      <option key={g.name} value={g.maNhom ?? ''}>
+                        {g.name}
+                      </option>
+                    ))}
+                  </Select>
+                  {form.maNhom != null && (
+                    <ViewerPicker
+                      group={form.maNhom}
+                      value={form}
+                      change={(v) => {
+                        setError(undefined)
+                        setForm({ ...form, ...v })
+                      }}
+                    />
+                  )}
+                  {error?.field === 'viewers' && <p role="alert">{error.text}</p>}
+                </>
+              )}
               <label className={css.notes}>
                 Mô tả
                 <textarea

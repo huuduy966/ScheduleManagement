@@ -97,3 +97,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.form input,
+.form select {
+  min-width: 0;
+  max-width: 100%;
+}
+.form .pair > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.form small {
+  color: var(--text-secondary);
+}
+@media (max-width: 700px) {
+  .form label:has(input[type='checkbox']) {
+    min-height: 44px;
+  }
+  .actions button {
+    min-width: 44px;
+  }
+}

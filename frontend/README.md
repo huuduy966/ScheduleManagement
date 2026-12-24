@@ -12,9 +12,16 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 ## Thử lịch trong một phút
 
-Mở lịch ở chế độ Tuần rồi bỏ chọn **Nhóm SOA**. Cuộc họp lúc 14 giờ sẽ biến mất ở cả lưới lẫn mục sắp diễn ra. Chọn lại nhóm, bấm vào cuộc họp để xem giờ. Thử thu gọn thanh bên rồi tải lại trang. Trên điện thoại, nút cạnh tiêu đề tháng sẽ mở thanh bên.
+Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Để tiện so ảnh Astral, bản FE-3 dùng tuần 14–20/12/2026 của tài khoản mẫu 101. **Hôm nay** đưa về 16/12 lúc 13:25. Chỉ tuần này có dữ liệu. Tìm kiếm chỉ xét các lịch mẫu đang bật. Ngày và Tháng giúp thử điều hướng. Cặp trùng thứ Ba đã được xếp sẵn. Thuật toán xử lý lịch bất kỳ, tạo, sửa và kéo thả thuộc các đợt sau. Các nút đang chờ chức năng sẽ báo rõ khi bấm. Bản này chưa gửi yêu cầu tới API.
+Bản FE-4 dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+
+- Muốn xem đúng tuần Astral, bấm bánh răng cạnh tên ở cuối thanh bên rồi chọn **Mở tuần mẫu 14–20/12/2026**. Nút **Hôm nay** đưa bạn về ngày thực. Chỉ bài kiểm thử ảnh cố định đồng hồ lúc 13:25.
+- Thử **Kỳ trước** từ tuần mẫu để xem ngày 09/12 có năm lịch trùng, một ca trực qua đêm và hai lịch ngoài giờ. Chuyển sang **Tháng** để thử nút **+n** và lịch nghỉ kéo dài từ 31/12 tới hết 01/01.
+- Để thử quyền, vào **Cài đặt** bằng tài khoản 101, tắt lịch chung nhóm SOA rồi chọn 102 và bấm **Áp dụng**. Trong tuần mẫu, 102 vẫn thấy “Họp nhóm SOA” vì đã được chọn. Đổi sang 103 để kiểm tra lại. Với 101, bấm thẻ họp rồi **Người xem** để thay danh sách. Tài khoản 104 quản lý nhóm HSK và không thuộc nhóm SOA.
+- Trên điện thoại, mở thanh bên bằng nút cạnh tên tháng. Trong Ngày và Tuần, cuộn lên hoặc xuống để xem đủ 24 giờ. Khi dùng bàn phím, Tab tới ô giờ rồi dùng mũi tên lên/xuống và Enter. Tìm kiếm chỉ xét kỳ đang xem và các lịch đang bật.
+
+Giờ nhập trên lưới luôn theo GMT+7. Tên múi giờ lưu kèm sự kiện có tác dụng khi tính khoảng cho lịch cả ngày. Trình duyệt quyết định cách hiển thị ô nhập ngày và giờ. Kéo thả, đăng nhập và lưu lên máy chủ thuộc các phần sau.
 
 ## Muốn sửa một chỗ thì mở tệp nào?
 
@@ -26,12 +33,15 @@ Mở lịch ở chế độ Tuần rồi bỏ chọn **Nhóm SOA**. Cuộc họp
 | Bầu trời và lời chào | `components/astral/AstralSky/` |
 | Vị trí nút, hồ sơ, bộ lọc | `components/layout/Toolbar.tsx`, `Sidebar.tsx` và các tệp CSS cùng thư mục |
 | Ngày được chọn và chế độ xem | `features/calendar/useCalendar.ts` |
-| Thẻ và lưới giờ | `features/calendar/SampleGrid.tsx` và `grid.module.css` |
+| Thẻ và lưới giờ | `features/calendar/CalendarGrid.tsx` và `grid.module.css` |
+| Tính ngày, chia thẻ qua đêm, xếp làn | `features/calendar/calendarDates.ts` và `calendarLayout.ts` |
+| Tạo, sửa, xóa, chọn người xem | `features/events/EventForm.tsx`, `EventDetails.tsx`, `ViewerPicker.tsx` |
+| Cách tạo dữ liệu gửi đi và mô phỏng API | `features/events/eventMapper.ts`, `services/eventService.ts`, `mocks/eventService.ts` |
 | Nội dung tuần mẫu và màu theo mã nhóm | `mocks/fixtures.ts`, `features/calendar/colors.css` |
 
 Đổi màu trong `src/styles/themes/light.css` và `dark.css`, chỉnh font trong `typography.css`, kích thước ở `dimensions.css` và thời lượng tại `motion.css`. Font Be Vietnam Pro lấy từ gói @fontsource (OFL), Vite đóng gói cục bộ.
 
-Trước khi gửi code, chạy `npm run check`, `npm test` và `npm run build`. Dùng `npm run preview` để kiểm tra bản build. Tắt máy chủ trước khi chạy `npm run e2e`. Playwright dùng Edge trên Windows, Chromium trên máy khác. Có thể đặt PLAYWRIGHT_CHANNEL cho trình duyệt đã cài.
+Trước khi gửi code, chạy `npm run check`, `npm test` và `npm run build`. Dùng `npm run preview` để kiểm tra bản build. Khi chạy `npm run e2e`, để trống cổng 5174. Có thể giữ phiên dev ở 5173. Khi thử bản build, để Playwright tự mở cổng 4173. Playwright dùng Edge trên Windows, Chromium trên máy khác. Có thể đặt PLAYWRIGHT_CHANNEL cho trình duyệt đã cài.
 
 Máy chưa có Chromium có thể chạy `npx playwright install chromium`. Để kiểm tra riêng đường dẫn nội bộ trên bản build, sau khi build xong chạy trong PowerShell
 

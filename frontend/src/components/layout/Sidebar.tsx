@@ -22,7 +22,7 @@ export function Sidebar({ calendar: c, close, show }: Props) {
   const { next, now } = c
   return (
     <aside className={css.sidebar}>
-      <AstralSky minutes={now} />
+      <AstralSky minutes={now} name={c.user === 101 ? 'Khánh' : String(c.user)} />
       <div className={css.scroll}>
         <div className={css.create}>
           <Button primary onClick={() => show('Tạo mới')}>
@@ -67,15 +67,22 @@ export function Sidebar({ calendar: c, close, show }: Props) {
               <Plus size={15} />
             </IconButton>
           </div>
-          {calendars.map((item) => (
-            <div key={item.name} data-color={palette(item.maNhom)}>
-              <Checkbox
-                label={item.name}
-                checked={!c.hidden.includes(item.maNhom)}
-                onChange={() => c.toggle(item.maNhom)}
-              />
-            </div>
-          ))}
+          {calendars
+            .filter(
+              (g) =>
+                g.maNhom === null ||
+                c.db.canManage(c.user, g.maNhom) ||
+                c.db.member(c.user, g.maNhom),
+            )
+            .map((item) => (
+              <div key={item.name} data-color={palette(item.maNhom)}>
+                <Checkbox
+                  label={item.name}
+                  checked={!c.hidden.includes(item.maNhom)}
+                  onChange={() => c.toggle(item.maNhom)}
+                />
+              </div>
+            ))}
         </div>
         {next && (
           <button className={css.upcoming} onClick={() => show(next)}>
@@ -89,10 +96,10 @@ export function Sidebar({ calendar: c, close, show }: Props) {
         )}
       </div>
       <footer>
-        <span>MK</span>
+        <span>{c.user === 101 ? 'MK' : c.user}</span>
         <div>
-          <span>Minh Khánh</span>
-          <small>Sinh viên · ĐH KHTN</small>
+          <span>{c.user === 101 ? 'Minh Khánh' : 'Tài khoản ' + c.user}</span>
+          <small>{c.user === 101 ? 'Sinh viên · ĐH KHTN' : 'Dữ liệu mẫu'}</small>
         </div>
         <IconButton label="Cài đặt" onClick={() => show('Cài đặt')}>
           <Settings size={16} />

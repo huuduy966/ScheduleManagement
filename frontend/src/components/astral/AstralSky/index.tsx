@@ -1,7 +1,7 @@
 import { clock } from '../../../features/calendar/useCalendar'
 import css from './sky.module.css'
 
-export function AstralSky({ minutes }: { minutes: number }) {
+export function AstralSky({ minutes, name = 'Khánh' }: { minutes: number; name?: string }) {
   const period = minutes < 360 ? 'đêm' : minutes < 720 ? 'sáng' : minutes < 1080 ? 'chiều' : 'tối'
   const x = 16 + (223 * minutes) / 1440
   return (
@@ -66,7 +66,9 @@ export function AstralSky({ minutes }: { minutes: number }) {
       <p>
         <time>{clock(minutes)}</time> · Buổi {period}
       </p>
-      <strong>Chào buổi {period}, Khánh</strong>
+      <strong>
+        Chào buổi {period}, {name}
+      </strong>
     </header>
   )
 }

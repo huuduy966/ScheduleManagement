@@ -1,3 +1,4 @@
+import { SampleSettings } from '../mocks/SampleSettings'
 import { useCallback, useEffect, useState } from 'react'
 import { format } from 'date-fns'
 import { Sidebar } from '../components/layout/Sidebar'
@@ -25,16 +26,27 @@ function initialSidebar() {
 }
 const hints: Record<string, string> = {
   'Ghi chú': 'Chức năng ghi chú sẽ có ở FE-6.',
-  'Nhóm của tôi':
-    'Bạn đang xem lịch mẫu của nhóm SOA và nhóm học HSK. Quản lý thành viên sẽ có ở FE-6.',
+  'Nhóm của tôi': 'Các lịch bạn được xem nằm ở thanh bên. Quản lý thành viên sẽ có ở FE-6.',
   'Đồng bộ': 'Lịch mẫu chưa kết nối với Google Calendar.',
   'Thêm lịch': 'Bạn có thể bật hoặc tắt từng lịch mẫu bên dưới. Quản lý nhóm sẽ có ở FE-6.',
-  'Cài đặt':
-    'Đổi sáng tối bằng nút mặt trăng hoặc mặt trời trên thanh công cụ. Lựa chọn sẽ được lưu trên thiết bị này.',
 }
 export default function CalendarPage() {
   const [db] = useState(() => createMock(fixtures()))
-  const calendar = useCalendar(db, 101)
+  const [user, setUser] = useState(101)
+  if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
+    return <p role="alert">Bản FE-4 chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
+  return <Session key={user} db={db} user={user} setUser={setUser} />
+}
+function Session({
+  db,
+  user,
+  setUser,
+}: {
+  db: ReturnType<typeof createMock>
+  user: number
+  setUser: (id: number) => void
+}) {
+  const calendar = useCalendar(db, user)
   const narrow = useNarrow()
   const [expanded, setExpanded] = useState(initialSidebar)
   const [drawer, setDrawer] = useState(false)
@@ -85,9 +97,10 @@ export default function CalendarPage() {
     (notice: string, status?: number) => {
       setPanel(null)
       setSlot(undefined)
+      setDrawer(false)
       setNotice(notice)
       if (status === 401) setExpired(true)
-      refresh()
+      else refresh()
     },
     [refresh],
   )
@@ -99,8 +112,6 @@ export default function CalendarPage() {
   const matches = calendar.visible.filter((e) =>
     e.tieuDe.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')),
   )
-  if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản FE-4 chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
   if (expired) return <p role="alert">{notice}</p>
   return (
     <div className={css.layout}>
@@ -153,6 +164,7 @@ export default function CalendarPage() {
       {notice && <Toast message={notice} />}
       {panel === 'Tạo mới' ? (
         <QuickCreate
+          calendar={calendar}
           service={calendar.personal}
           slot={slot ?? { date: calendar.date, hour: 9 }}
           close={close}
@@ -163,7 +175,17 @@ export default function CalendarPage() {
       ) : (
         panel && (
           <Dialog label={panel} onClose={close}>
-            {panel === 'Tìm kiếm' ? (
+            {panel === 'Cài đặt' ? (
+              <SampleSettings
+                calendar={calendar}
+                apply={(id) => {
+                  close()
+                  closeDrawer()
+                  calendar.refresh()
+                  setUser(id)
+                }}
+              />
+            ) : panel === 'Tìm kiếm' ? (
               <>
                 <Input
                   data-initial

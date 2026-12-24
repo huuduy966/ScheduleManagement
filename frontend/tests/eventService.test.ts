@@ -32,6 +32,10 @@ test('F4.8/9/10 kiểm query, ID và body tại service', async () => {
   const db = createMock([]),
     s = db.personal(101)
   await s.list({ from: '2026-12-14T00:00:00+07:00', to: '2026-12-21T00:00:00+07:00' })
+  console.log('F4.8', db.history[0].url)
+  const url = new URL(db.history[0].url, 'http://localhost')
+  expect(url.pathname).toBe('/api/events')
+  expect([...url.searchParams.keys()]).toEqual(['from', 'to'])
   expect(db.history[0].url).toContain('/api/events?from=2026-12-14T00%3A00%3A00%2B07%3A00&to=')
   await expect(s.list({ ...range, from: range.to })).rejects.toMatchObject({ status: 422 })
   await expect(s.list({ ...range, from: '' })).rejects.toMatchObject({ status: 400 })
@@ -47,4 +51,28 @@ test('F4.8/9/10 kiểm query, ID và body tại service', async () => {
     ).rejects.toMatchObject({ status: 400, maLoi: 'DU_LIEU_KHONG_HOP_LE' })
   }
   await expect(s.update(event.maSuKien, { tieuDe: 'Tên' })).rejects.toMatchObject({ status: 400 })
+})
+test('F4.8 ID giao biên qua đúng hàm list của ứng dụng', async () => {
+  const db = createMock([]),
+    service = db.personal(101)
+  const range = { from: '2026-12-14T00:00:00+07:00', to: '2026-12-21T00:00:00+07:00' }
+  const at = (day: number) => '2026-12-' + day + 'T00:00:00+07:00'
+  for (const [index, [a, b]] of [
+    [12, 14],
+    [21, 22],
+    [13, 15],
+    [20, 22],
+    [13, 22],
+  ].entries()) {
+    await service.create({ tieuDe: 'ABCDE'[index], gioBatDau: at(a), gioKetThuc: at(b) })
+  }
+  const rows = await service.list(range)
+  const actual = rows.map((e) => [e.maSuKien, e.tieuDe])
+  const expected = [
+    [3, 'C'],
+    [4, 'D'],
+    [5, 'E'],
+  ]
+  expect(actual).toEqual(expected)
+  console.log('F4.8', JSON.stringify({ url: db.history.at(-1)!.url, expected, actual }))
 })

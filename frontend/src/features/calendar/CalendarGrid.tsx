@@ -74,7 +74,7 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
                 c.setView('Ngày')
               }}
             >
-              <span>{weekday(day)}</span> {day.getDate()}
+              <span>{weekday(day)}</span> <strong>{day.getDate()}</strong>
             </button>
             {items.slice(0, 2).map((e) => (
               <button
@@ -82,6 +82,7 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
                 data-id={e.maSuKien}
                 data-color={palette(e.maNhom)}
                 aria-label={describe(e)}
+                title={describe(e)}
                 onClick={() => show(e)}
               >
                 {e.tieuDe}

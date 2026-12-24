@@ -1,3 +1,4 @@
+import { ViewerDialog } from './ViewerPicker'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Clock3, Globe2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
@@ -13,7 +14,7 @@ import css from './events.module.css'
 type Props = { item: CalendarItem; calendar: Calendar; finish: Outcome; close: () => void }
 export function EventDetails({ item, calendar: c, finish, close }: Props) {
   const [current, setCurrent] = useState<CalendarItem>()
-  const [screen, setScreen] = useState<'details' | 'edit' | 'delete'>('details')
+  const [screen, setScreen] = useState<'details' | 'edit' | 'delete' | 'viewers'>('details')
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -69,6 +70,15 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
         )}
       </Dialog>
     )
+  if (screen === 'viewers' && editable)
+    return (
+      <ViewerDialog
+        calendar={c}
+        item={current}
+        finish={finish}
+        close={() => setScreen('details')}
+      />
+    )
   if (screen === 'edit')
     return (
       <EventForm
@@ -121,6 +131,9 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
             <Button className={css.danger} onClick={() => setScreen('delete')}>
               Xóa
             </Button>
+            {current.maNhom != null && (
+              <Button onClick={() => setScreen('viewers')}>Người xem</Button>
+            )}
             <Button primary onClick={() => setScreen('edit')}>
               Chỉnh sửa
             </Button>
