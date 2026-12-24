@@ -40,7 +40,7 @@ def _kiem_tra_nguoi_xem(che_do: CheDoXem | None, nguoi_xem: list[int] | None) ->
 
 
 class UpdateEventRequest(Schema):
-    model_config = ConfigDict(json_schema_extra=_time_schema)
+    model_config = ConfigDict(json_schema_extra=_time_schema, extra="forbid")
 
     tieu_de: Ten
     mo_ta: str | None = None
@@ -65,6 +65,18 @@ class UpdateEventRequest(Schema):
             raise ValueError("Cần YYYY-MM-DD hoặc thời gian RFC 3339 có múi giờ.")
         return parsed
 
+    @field_validator("mui_gio")
+    @classmethod
+    def kiem_tra_mui_gio(cls, value):
+        # Không gán lại self.mui_gio. Khi không gửi trường này, PUT giữ múi giờ cũ.
+        zone = value or MUI_GIO_MAC_DINH
+        try:
+            ZoneInfo(zone)
+        except (KeyError, ValueError, OSError):
+            raise PydanticCustomError(
+                "MUI_GIO_KHONG_HOP_LE", "Múi giờ không có trong danh mục IANA.") from None
+        return zone
+
     @model_validator(mode="after")
     def kiem_tra(self):
         gio = (self.gio_bat_dau, self.gio_ket_thuc)
@@ -75,13 +87,6 @@ class UpdateEventRequest(Schema):
             raise PydanticCustomError(
                 "THOI_GIAN_KHONG_HOP_LE",
                 "Cần đúng một cặp thời gian theo giờ hoặc một cặp ngày.")
-
-        self.mui_gio = self.mui_gio or MUI_GIO_MAC_DINH
-        try:
-            ZoneInfo(self.mui_gio)
-        except (KeyError, ValueError, OSError):
-            raise PydanticCustomError(
-                "MUI_GIO_KHONG_HOP_LE", "Múi giờ không có trong danh mục IANA.") from None
 
         _kiem_tra_nguoi_xem(self.che_do_xem, self.danh_sach_nguoi_xem)
         return self
