@@ -1,0 +1,48 @@
+.sky {
+  position: relative;
+  isolation: isolate;
+  height: 152px;
+  flex: none;
+  padding: 105px 16px 0;
+  background: linear-gradient(var(--sky), var(--bg-sidebar));
+  font-size: 12px;
+}
+.sky[data-period='sáng'] {
+  background: linear-gradient(var(--event-orange-bg), var(--bg-sidebar));
+}
+.sky[data-period='tối'],
+.sky[data-period='đêm'] {
+  background: linear-gradient(var(--sky-glow), var(--bg-sidebar));
+}
+.sky svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+}
+.brand {
+  display: flex;
+  position: absolute;
+  top: 11px;
+  left: 17px;
+  font: bold 22px var(--font-logo);
+  letter-spacing: -1px;
+  gap: 10px;
+  align-items: center;
+}
+.brand span {
+  font: 18px var(--font-body);
+  color: var(--color-orbit);
+}
+.sky time {
+  font: 12px monospace;
+  color: var(--text-accent);
+}
+.sky strong {
+  font-size: 13px;
+  font-weight: 500;
+}
+.sky p {
+  margin-bottom: 2px;
+}

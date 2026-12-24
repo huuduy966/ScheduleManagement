@@ -1,0 +1,107 @@
+.mini {
+  padding: 14px 0 16px;
+  border-block: 1px solid var(--border-default);
+}
+.title {
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+}
+.title strong {
+  margin-right: auto;
+  font-weight: 500;
+}
+.title button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 26px;
+  color: var(--text-secondary);
+}
+.title button:hover {
+  color: var(--text-accent);
+}
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: center;
+  text-align: center;
+}
+.days small {
+  line-height: 27px;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.days button {
+  position: relative;
+  height: 25px;
+  margin: 2px 0;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+}
+.days button[data-week='true'] {
+  background: var(--soft);
+}
+.days button:nth-child(7n + 1) {
+  border-radius: 9px 0 0 9px;
+}
+.days button:nth-child(7n) {
+  border-radius: 0 9px 9px 0;
+}
+.days button[data-outside='true'] {
+  color: var(--text-secondary);
+}
+.days span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.days button:hover span {
+  background: var(--hover);
+}
+.days button[aria-pressed='true'] span {
+  color: var(--bg-calendar);
+  background: var(--text-primary);
+  font-weight: 600;
+}
+.days i {
+  display: flex;
+  gap: 2px;
+  position: absolute;
+  bottom: 0;
+}
+.days b {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--mark);
+}
+@media (min-width: 1121px) and (max-height: 910px) {
+  .mini {
+    padding: 5px 0;
+  }
+  .days button {
+    height: 21px;
+    margin: 0;
+  }
+  .days span {
+    width: 20px;
+    height: 20px;
+  }
+  .days small {
+    line-height: 26px;
+  }
+}
+@media (max-width: 1120px) {
+  .title button {
+    width: 44px;
+    height: 44px;
+  }
+  .days button {
+    height: 29px;
+    margin: 0;
+  }
+}

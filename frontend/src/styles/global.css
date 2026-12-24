@@ -20,6 +20,7 @@ textarea {
   color: inherit;
 }
 button {
+  -webkit-tap-highlight-color: transparent;
   background: none;
   border: 0;
   padding: 0;

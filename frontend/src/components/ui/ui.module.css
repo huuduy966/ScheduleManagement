@@ -89,7 +89,7 @@
   z-index: 6;
 }
 .tooltip:hover [role='tooltip'],
-.tooltip:focus-within [role='tooltip'] {
+.tooltip:has(:focus-visible) [role='tooltip'] {
   visibility: visible;
   transition: visibility 0s 0.4s;
 }
@@ -176,7 +176,7 @@
   top: 12px;
 }
 .popup:popover-open {
-  overflow: visible;
+  overflow: auto;
   inset: auto;
   margin: 0;
   display: flex;
@@ -186,7 +186,7 @@
   padding: 12px;
   max-height: calc(100dvh - 16px);
 }
-.popup .tooltip [role=tooltip] {
+.popup .tooltip [role='tooltip'] {
   top: 50%;
   right: 100%;
   transform: translateY(-50%);
