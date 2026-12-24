@@ -1,4 +1,5 @@
 from typing import Annotated
+from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -13,6 +14,11 @@ from app.services.utility.errors import AppError, error_responses
 router = APIRouter(tags=['Authentication'])
 Db = Annotated[Session, Depends(get_db)]
 Current = Annotated[CurrentUser, Depends(get_current_user)]
+
+
+def _direct_google_callback() -> bool:
+    return urlparse(settings.GOOGLE_REDIRECT_URI or '').path == settings.API_PREFIX + '/auth/google/callback'
+
 
 @router.post('/auth/register', response_model=UserDto, status_code=201, responses=error_responses(400, 409), operation_id='registerUser', openapi_extra={'x-task-service': ['TSK-06'], 'x-use-case': ['1.4.6']})
 def register(request: RegisterRequest, db: Db):
@@ -43,6 +49,8 @@ def google_url(user: Current, db: Db):
 
 @router.post('/auth/google/link', response_model=UserDto, responses=error_responses(400, 401, 409, 500, 502), operation_id='linkGoogle', openapi_extra={'x-task-service': ['TSK-01'], 'x-use-case': ['1.4.1']})
 def google_callback(request: LinkGoogleRequest, user: Current, db: Db):
+    if _direct_google_callback():
+        raise AppError(400)
     return link_google(db, user.user_id, request)
 
 @router.delete('/auth/google/link', status_code=204, responses=error_responses(401), operation_id='unlinkGoogle', openapi_extra={'x-task-service': ['TSK-06'], 'x-use-case': ['1.4.6']})
@@ -54,6 +62,9 @@ def unlink(user: Current, db: Db):
 def google_redirect_callback(db: Db, response: Response,
     code: Annotated[str, Query(min_length=1, max_length=4096)],
     state: Annotated[str, Query(min_length=1, max_length=128)]):
+    # Khi redirect về web, chỉ POST /auth/google/link được đổi mã.
+    if not _direct_google_callback():
+        raise AppError(400)
     user_id = pending_user(state)
     if user_id is None:
         raise AppError(400)

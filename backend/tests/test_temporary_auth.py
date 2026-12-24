@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from hashlib import sha256
 from types import SimpleNamespace
+from unittest.mock import MagicMock
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -13,6 +14,32 @@ from app.schemas.auth import LinkGoogleRequest
 from app.services.task import auth, google_oauth
 from app.services.utility import temporary_store
 from app.services.utility.errors import AppError
+
+
+def test_distinct_oauth_clients_and_no_service_account_fallback(monkeypatch):
+    monkeypatch.setattr(settings, 'GOOGLE_SYNC_ENABLED', True)
+    monkeypatch.setattr(settings, 'GOOGLE_SERVICE_ACCOUNT_FILE', 'unused.json')
+    build = MagicMock()
+    monkeypatch.setattr('app.services.utility.google_calendar_adapter.build', build)
+    db = MagicMock()
+    cipher = google_oauth.config()
+    for n in ('1', '2'):
+        db.get.return_value = SimpleNamespace(
+            ma_tk_google=n, ma_lich_google='cal-' + n,
+            refresh_token=cipher.encrypt(('token-' + n).encode()).decode())
+        calendar_id, adapter = google_oauth.personal_calendar(db, int(n))
+        adapter.get_event(calendar_id, 'sample')
+        assert calendar_id == 'cal-' + n
+        assert build.call_args.kwargs['credentials'].refresh_token == 'token-' + n
+    db.get.return_value.refresh_token = 'invalid'
+    with pytest.raises(AppError) as broken:
+        google_oauth.personal_calendar(db, 2)
+    assert broken.value.code == 'LOI_GOOGLE'
+    monkeypatch.setattr(settings, 'GOOGLE_SYNC_ENABLED', False)
+    with pytest.raises(AppError) as disabled:
+        google_oauth.personal_calendar(db, 2)
+    assert disabled.value.code == 'LOI_GOOGLE'
+    assert build.call_count == 2
 
 
 @pytest.fixture(autouse=True)

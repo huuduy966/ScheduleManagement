@@ -1,13 +1,12 @@
 """Liên kết Google với state một lần, PKCE và refresh token mã hóa."""
 import base64
-from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import secrets
 from urllib.parse import urlencode, urlparse
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import select
+from pydantic import SecretStr
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -17,6 +16,9 @@ from app.models.user import User
 from app.services.entity import users as user_entity
 from app.schemas.auth import GoogleAuthUrlDto, LinkGoogleRequest
 from app.services.utility.errors import AppError
+from app.services.utility.google_calendar_adapter import (
+    GoogleCalendarAdapterService, get_google_calendar_adapter,
+)
 
 SCOPE = "openid email https://www.googleapis.com/auth/calendar"
 
@@ -34,6 +36,25 @@ def config():
     except (ValueError, UnicodeError):
         raise AppError(500) from None
     return cipher
+
+
+def personal_calendar(db: Session, user_id: int) -> tuple[str, GoogleCalendarAdapterService]:
+    """Nhận ID từ CurrentUser. Client chỉ gọi mạng khi Task thực hiện đồng bộ."""
+    user = user_entity.get_user(db, user_id)
+    if user is None:
+        raise AppError(401)
+    if not (user.ma_tk_google and user.ma_lich_google and user.refresh_token):
+        raise AppError(409)
+    if not settings.GOOGLE_SYNC_ENABLED:
+        raise AppError("LOI_GOOGLE")
+    try:
+        refresh = config().decrypt(user.refresh_token.encode()).decode()
+    except (InvalidToken, UnicodeError):
+        raise AppError("LOI_GOOGLE") from None
+    if not refresh:
+        raise AppError("LOI_GOOGLE")
+    adapter = get_google_calendar_adapter(refresh_token=SecretStr(refresh))
+    return user.ma_lich_google, adapter
 
 
 def authorization_url(db: Session, user_id: int) -> GoogleAuthUrlDto:
@@ -72,7 +93,8 @@ def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
                 'code_verifier': verifier})
             if token_response.status_code == 400:
                 try:
-                    if token_response.json().get('error') == 'invalid_grant':
+                    error = token_response.json()
+                    if isinstance(error, dict) and error.get('error') == 'invalid_grant':
                         raise AppError(400)
                 except ValueError:
                     pass

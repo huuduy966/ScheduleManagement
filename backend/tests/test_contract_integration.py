@@ -31,14 +31,16 @@ def test_17_operations_and_public_routes():
                 scheme = next(iter(op['security'][0]))
                 assert spec['components']['securitySchemes'][scheme]['scheme'] == 'bearer'
             parameters = [p['name'] for p in op.get('parameters', []) if p['in'] == 'path']
-            if parameters:
+            if '{' in route:
                 assert parameters == [route.split('{')[1][:-1]]
     assert len(ids) == 17
     assert public == {('post', '/auth/' + name) for name in ('login', 'register', 'refresh')}
 
 
 def test_update_requires_title_and_one_complete_interval():
-    schema = create_app().openapi()['components']['schemas']['UpdateEventRequest']
+    schemas = create_app().openapi()['components']['schemas']
+    assert 'hoTen' in schemas['UpdateProfileRequest']['required']
+    schema = schemas['UpdateEventRequest']
     assert 'tieuDe' in schema['required']
     assert 'maNhom' not in schema['properties']
     assert {tuple(o['required']) for o in schema['oneOf']} == {

@@ -1,5 +1,6 @@
 """Kiểm thử HTTP với PostgreSQL; dữ liệu thử được rollback."""
 from uuid import uuid4
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,10 +12,12 @@ from app.core.database import engine, get_db
 from app.main import create_app
 from app.models.user import User
 from app.core.config import settings
+from app.services.task.google_oauth import personal_calendar
+from app.services.utility.errors import AppError
 
 
 @pytest.fixture
-def auth_client():
+def auth_client(trial_jwt):
     assert engine.url.database.endswith("_acceptance")
     api = create_app()
     with engine.connect() as connection:
@@ -81,12 +84,16 @@ def test_registration_rejects_invalid_input(auth_client):
     assert result.status_code == 400
 
 
-def test_google_link_uses_one_time_state_and_encrypts_token(auth_client, monkeypatch):
+@pytest.mark.parametrize('direct', [False, True], ids=['frontend-post', 'backend-callback'])
+def test_google_link_uses_one_time_state_and_encrypts_token(auth_client, monkeypatch, direct):
     client, db = auth_client
     key = Fernet.generate_key()
     monkeypatch.setattr(settings, 'GOOGLE_CLIENT_ID', 'test-client')
     monkeypatch.setattr(settings, 'GOOGLE_CLIENT_SECRET', SecretStr('test-secret'))
-    monkeypatch.setattr(settings, 'GOOGLE_REDIRECT_URI', 'http://127.0.0.1:8001/api/auth/google/callback')
+    redirect = ('http://127.0.0.1:8001/api/auth/google/callback' if direct
+                else 'http://localhost:5173/auth/google/callback')
+    monkeypatch.setattr(settings, 'GOOGLE_REDIRECT_URI', redirect)
+    monkeypatch.setattr(settings, 'GOOGLE_SYNC_ENABLED', True)
     monkeypatch.setattr(settings, 'GOOGLE_TOKEN_ENCRYPTION_KEY', SecretStr(key.decode()))
 
     class Response:
@@ -121,14 +128,33 @@ def test_google_link_uses_one_time_state_and_encrypts_token(auth_client, monkeyp
                'state': url.json()['state']}
     assert client.post('/api/auth/google/link', headers=headers,
                        json={**payload, 'state': 'invalid'}).status_code == 400
-    linked = client.get('/api/auth/google/callback', params={'code': 'fake-code', 'state': payload['state']})
-    assert linked.status_code == 200 and linked.json()['status'] == 'linked'
-    assert linked.headers['cache-control'] == 'no-store'
+    if direct:
+        assert client.post('/api/auth/google/link', headers=headers, json=payload).status_code == 400
+    callback = client.get('/api/auth/google/callback', params={'code': 'fake-code', 'state': payload['state']})
+    if direct:
+        assert callback.status_code == 200 and callback.json()['status'] == 'linked'
+        assert callback.headers['cache-control'] == 'no-store'
+    else:
+        assert callback.status_code == 400
+        linked = client.post('/api/auth/google/link', headers=headers, json=payload)
+        assert linked.status_code == 200 and linked.json()['daLienKetGoogle'] is True
+        assert 'google-refresh' not in linked.text and 'refreshToken' not in linked.json()
     assert client.get('/api/users/me', headers=headers).json()['daLienKetGoogle'] is True
     saved = db.get(User, user['maND'])
     assert saved.ma_lich_google == 'primary-calendar@example.com'
     assert saved.refresh_token != 'google-refresh'
     assert Fernet(key).decrypt(saved.refresh_token.encode()) == b'google-refresh'
+    build = MagicMock()
+    monkeypatch.setattr('app.services.utility.google_calendar_adapter.build', build)
+    calendar_id, adapter = personal_calendar(db, user['maND'])
+    build.assert_not_called()
+    adapter.get_event(calendar_id, 'sample')
+    assert build.call_args.kwargs['credentials'].refresh_token == 'google-refresh'
+    build.return_value.events.return_value.get.assert_called_once_with(
+        calendarId='primary-calendar@example.com', eventId='sample')
     assert client.post('/api/auth/google/link', headers=headers, json=payload).status_code == 400
     assert client.delete('/api/auth/google/link', headers=headers).status_code == 204
     assert client.get('/api/users/me', headers=headers).json()['daLienKetGoogle'] is False
+    with pytest.raises(AppError) as exc:
+        personal_calendar(db, user['maND'])
+    assert exc.value.status == 409

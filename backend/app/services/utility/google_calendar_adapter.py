@@ -3,14 +3,20 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from enum import Enum
+import json
 import logging
 from pathlib import Path
 import threading
-from typing import Any, Literal
+from typing import Any, Callable, Literal, NoReturn
 
+from google.auth.exceptions import GoogleAuthError
 from google.oauth2 import service_account
+from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
+from httplib2.error import HttpLib2Error
+from pydantic import SecretStr
 
 from app.core.config import settings
 from app.services.utility.errors import AppError
@@ -18,6 +24,8 @@ from app.services.utility.errors import AppError
 logger = logging.getLogger(__name__)
 
 CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar"]
+TRANSPORT_ERRORS = (GoogleAuthError, HttpLib2Error, OSError)
+GOOGLE_ERRORS = (HttpError, *TRANSPORT_ERRORS)
 AclRole = Literal["none", "freeBusyReader", "reader", "writer", "owner"]
 AclScopeType = Literal["default", "user", "group", "domain"]
 VisibilityType = Literal["default", "public", "private"]
@@ -31,6 +39,10 @@ class SyncTokenExpiredError(Exception):
     """Báo hiệu Google syncToken đã hết hạn (HTTP 410) — Task cần đồng bộ lại toàn bộ."""
 
 
+class _Description(Enum):
+    UNSET = "unset"
+
+
 @dataclass(slots=True)
 class CalendarEventPayload:
     """Dữ liệu sự kiện dùng chung giữa tầng Task và Google Calendar API v3.
@@ -41,7 +53,8 @@ class CalendarEventPayload:
     """
 
     tieu_de: str
-    mo_ta: str | None = None
+    # PATCH bỏ qua nếu không truyền, xóa mô tả nếu truyền None.
+    mo_ta: str | None | _Description = _Description.UNSET
     dia_diem: str | None = None
     ngay_bat_dau: date | None = None
     ngay_ket_thuc: date | None = None
@@ -65,7 +78,7 @@ class BatchItemResult:
     error_type: str | None = None
 
 
-def build_google_event_body(payload: CalendarEventPayload) -> dict[str, Any]:
+def build_google_event_body(payload: CalendarEventPayload, *, patch: bool = False) -> dict[str, Any]:
     """Chuyển CalendarEventPayload sang JSON body chuẩn của Google Calendar API v3."""
     has_dates = payload.ngay_bat_dau is not None or payload.ngay_ket_thuc is not None
     has_datetimes = payload.gio_bat_dau is not None or payload.gio_ket_thuc is not None
@@ -81,8 +94,10 @@ def build_google_event_body(payload: CalendarEventPayload) -> dict[str, Any]:
         "guestsCanSeeOtherGuests": payload.guests_can_see_other_guests,
     }
 
-    if payload.mo_ta is not None:
+    if isinstance(payload.mo_ta, str):
         body["description"] = payload.mo_ta
+    elif patch and payload.mo_ta is None:
+        body["description"] = ""
     if payload.dia_diem is not None:
         body["location"] = payload.dia_diem
 
@@ -137,14 +152,13 @@ class GoogleCalendarAdapterService:
         service_account_file: str | Path | None = None,
         default_timezone: str = "Asia/Ho_Chi_Minh",
         enabled: bool = True,
-        client_factory: Any | None = None,  # Bơm fake client khi chạy pytest
+        client_factory: Callable[[], Any] | None = None,
     ) -> None:
         raw_path = str(service_account_file).strip() if service_account_file else ""
         self._service_account_file = Path(raw_path) if raw_path else None
         self._default_timezone = default_timezone
         self._enabled = enabled
         self._client_factory = client_factory
-        self._credentials: Any | None = None
         self._local = threading.local()
 
     def _get_service(self) -> Any:
@@ -152,25 +166,25 @@ class GoogleCalendarAdapterService:
             logger.warning("LOI_GOOGLE op=init reason=disabled")
             raise AppError("LOI_GOOGLE")
 
-        if self._client_factory is not None:
-            return self._client_factory()
-
         service = getattr(self._local, "service", None)
         if service is not None:
             return service
 
-        if self._service_account_file is None or not self._service_account_file.is_file():
-            logger.warning("LOI_GOOGLE op=init reason=missing_credentials_file")
-            raise AppError("LOI_GOOGLE")
-
-        if self._credentials is None:
-            self._credentials = service_account.Credentials.from_service_account_file(
-                str(self._service_account_file),
-                scopes=CALENDAR_SCOPES,
-            )
-
-        # Tách service theo thread vì httplib2 không thread-safe trong router def của FastAPI
-        service = build("calendar", "v3", credentials=self._credentials, cache_discovery=False)
+        # Mỗi luồng dùng client riêng. Không đổi danh tính nếu OAuth gặp lỗi.
+        try:
+            if self._client_factory is not None:
+                service = self._client_factory()
+            elif self._service_account_file is not None:
+                info = json.loads(self._service_account_file.read_text(encoding="utf-8-sig"))
+                if not isinstance(info, dict) or info.get("type") != "service_account":
+                    raise AppError("LOI_GOOGLE")
+                credentials = service_account.Credentials.from_service_account_info(
+                    info, scopes=CALENDAR_SCOPES)
+                service = build("calendar", "v3", credentials=credentials, cache_discovery=False)
+            else:
+                raise AppError("LOI_GOOGLE")
+        except (*GOOGLE_ERRORS, ValueError, TypeError, KeyError) as err:
+            self._handle_google_error("init", err)
         self._local.service = service
         return service
 
@@ -178,17 +192,17 @@ class GoogleCalendarAdapterService:
     def _status_from_http_error(err: HttpError) -> int | None:
         return getattr(getattr(err, "resp", None), "status", None)
 
-    def _handle_google_error(self, operation: str, err: Exception) -> None:
+    def _handle_google_error(self, operation: str, err: Exception) -> NoReturn:
         status = self._status_from_http_error(err) if isinstance(err, HttpError) else None
         if status == 410 and operation == "events.list":
-            raise SyncTokenExpiredError() from err
+            raise SyncTokenExpiredError() from None
         logger.warning(
             "LOI_GOOGLE op=%s status=%s type=%s",
             operation,
             status,
             type(err).__name__,
         )
-        raise AppError("LOI_GOOGLE") from err
+        raise AppError("LOI_GOOGLE") from None
 
     # ---------------- Calendars ----------------
 
@@ -206,9 +220,8 @@ class GoogleCalendarAdapterService:
             body["description"] = description
         try:
             return self._get_service().calendars().insert(body=body).execute()
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("calendars.insert", err)
-            raise
 
     def delete_calendar(self, calendar_id: str) -> None:
         try:
@@ -217,7 +230,7 @@ class GoogleCalendarAdapterService:
             if self._status_from_http_error(err) in {404, 410}:
                 return
             self._handle_google_error("calendars.delete", err)
-        except (OSError, TimeoutError) as err:
+        except TRANSPORT_ERRORS as err:
             self._handle_google_error("calendars.delete", err)
 
     # ---------------- Events ----------------
@@ -236,16 +249,14 @@ class GoogleCalendarAdapterService:
                 .insert(calendarId=calendar_id, body=body, sendUpdates=send_updates)
                 .execute()
             )
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("events.insert", err)
-            raise
 
     def get_event(self, calendar_id: str, event_id: str) -> dict[str, Any]:
         try:
             return self._get_service().events().get(calendarId=calendar_id, eventId=event_id).execute()
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("events.get", err)
-            raise
 
     def update_event(
         self,
@@ -254,7 +265,7 @@ class GoogleCalendarAdapterService:
         payload: CalendarEventPayload,
         send_updates: SendUpdatesType = "none",
     ) -> dict[str, Any]:
-        body = build_google_event_body(payload)
+        body = build_google_event_body(payload, patch=True)
         try:
             return (
                 self._get_service()
@@ -267,9 +278,8 @@ class GoogleCalendarAdapterService:
                 )
                 .execute()
             )
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("events.patch", err)
-            raise
 
     def delete_event(
         self,
@@ -287,7 +297,7 @@ class GoogleCalendarAdapterService:
             if self._status_from_http_error(err) in {404, 410}:
                 return
             self._handle_google_error("events.delete", err)
-        except (OSError, TimeoutError) as err:
+        except TRANSPORT_ERRORS as err:
             self._handle_google_error("events.delete", err)
 
     def list_events(
@@ -306,12 +316,12 @@ class GoogleCalendarAdapterService:
             "calendarId": calendar_id,
             "maxResults": max_results,
             "showDeleted": show_deleted or bool(sync_token),
+            "singleEvents": single_events,
         }
         if sync_token:
-            # Google không cho ghép syncToken cùng timeMin/timeMax/singleEvents/orderBy
+            # Giữ cùng singleEvents với lần đầu, bỏ các giới hạn thời gian.
             params["syncToken"] = sync_token
         else:
-            params["singleEvents"] = single_events
             if time_min is not None:
                 if time_min.tzinfo is None:
                     raise AppError("DU_LIEU_KHONG_HOP_LE")
@@ -336,7 +346,7 @@ class GoogleCalendarAdapterService:
                 if not page_token:
                     next_sync_token = resp.get("nextSyncToken")
                     break
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("events.list", err)
 
         return items, next_sync_token
@@ -357,7 +367,7 @@ class GoogleCalendarAdapterService:
 
         # Kiểm tra toàn bộ dữ liệu trước khi gọi mạng để tránh gửi dở dang
         prepared = [
-            (str(local_key), google_event_id, build_google_event_body(payload))
+            (str(local_key), google_event_id, build_google_event_body(payload, patch=bool(google_event_id)))
             for local_key, google_event_id, payload in operations
         ]
 
@@ -409,7 +419,7 @@ class GoogleCalendarAdapterService:
 
             try:
                 batch.execute()
-            except (HttpError, OSError, TimeoutError) as err:
+            except GOOGLE_ERRORS as err:
                 self._handle_google_error("events.batch", err)
 
         return results
@@ -417,12 +427,18 @@ class GoogleCalendarAdapterService:
     # ---------------- ACL (Phân quyền chia sẻ lịch) ----------------
 
     def list_acl_rules(self, calendar_id: str) -> list[dict[str, Any]]:
+        rules = []
+        params = {"calendarId": calendar_id}
         try:
-            resp = self._get_service().acl().list(calendarId=calendar_id).execute()
-            return resp.get("items", [])
-        except (HttpError, OSError, TimeoutError) as err:
+            acl = self._get_service().acl()
+            while True:
+                resp = acl.list(**params).execute()
+                rules.extend(resp.get("items", []))
+                if not resp.get("nextPageToken"):
+                    return rules
+                params["pageToken"] = resp["nextPageToken"]
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("acl.list", err)
-            raise
 
     def grant_acl(
         self,
@@ -453,9 +469,8 @@ class GoogleCalendarAdapterService:
                 )
                 .execute()
             )
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("acl.insert", err)
-            raise
 
     def update_acl_role(self, calendar_id: str, rule_id: str, role: AclRole) -> dict[str, Any]:
         if role not in VALID_ACL_ROLES:
@@ -467,9 +482,8 @@ class GoogleCalendarAdapterService:
                 .patch(calendarId=calendar_id, ruleId=rule_id, body={"role": role})
                 .execute()
             )
-        except (HttpError, OSError, TimeoutError) as err:
+        except GOOGLE_ERRORS as err:
             self._handle_google_error("acl.patch", err)
-            raise
 
     def revoke_acl(self, calendar_id: str, rule_id: str) -> None:
         try:
@@ -478,12 +492,34 @@ class GoogleCalendarAdapterService:
             if self._status_from_http_error(err) in {404, 410}:
                 return
             self._handle_google_error("acl.delete", err)
-        except (OSError, TimeoutError) as err:
+        except TRANSPORT_ERRORS as err:
             self._handle_google_error("acl.delete", err)
 
 
-def get_google_calendar_adapter() -> GoogleCalendarAdapterService:
-    """Khởi tạo adapter từ biến môi trường trong app.core.config.settings."""
+def get_google_calendar_adapter(*, refresh_token: SecretStr) -> GoogleCalendarAdapterService:
+    """Một adapter cho đúng người dùng OAuth trong lần đồng bộ hiện tại."""
+    def create_client():
+        if not settings.GOOGLE_CLIENT_ID or not settings.GOOGLE_CLIENT_SECRET:
+            raise AppError("LOI_GOOGLE")
+        credentials = Credentials(
+            token=None,
+            refresh_token=refresh_token.get_secret_value(),
+            token_uri="https://oauth2.googleapis.com/token",
+            client_id=settings.GOOGLE_CLIENT_ID,
+            client_secret=settings.GOOGLE_CLIENT_SECRET.get_secret_value(),
+            scopes=CALENDAR_SCOPES,
+        )
+        return build("calendar", "v3", credentials=credentials, cache_discovery=False)
+
+    return GoogleCalendarAdapterService(
+        client_factory=create_client,
+        default_timezone=settings.GOOGLE_CALENDAR_DEFAULT_TZ,
+        enabled=settings.GOOGLE_SYNC_ENABLED,
+    )
+
+
+def get_service_account_adapter() -> GoogleCalendarAdapterService:
+    """Chỉ gọi tường minh với lịch đã cấp quyền cho tài khoản dịch vụ."""
     return GoogleCalendarAdapterService(
         service_account_file=settings.GOOGLE_SERVICE_ACCOUNT_FILE,
         default_timezone=settings.GOOGLE_CALENDAR_DEFAULT_TZ,

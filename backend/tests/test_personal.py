@@ -9,7 +9,7 @@ from app.main import create_app
 
 
 @pytest.fixture
-def client():
+def client(trial_jwt):
     assert engine.url.database.endswith('_acceptance')
     api = create_app()
     with engine.connect() as connection:
@@ -92,7 +92,8 @@ def test_put_preserves_timezone_and_query_range(client):
     path = '/api/events/' + str(created.json()['maSuKien'])
     period = {'from': '2027-01-01T20:00:00Z', 'to': '2027-01-01T21:00:00Z'}
     assert len(client.get('/api/events', headers=headers, params=period).json()) == 1
-    for body in ({'tieuDe': 'Mới'}, dates, {'tieuDe': 'Mới', 'ngayBatDau': '2026-12-31'}):
+    for body in ({'tieuDe': 'Mới'}, dates, {'tieuDe': 'Mới', 'ngayBatDau': '2026-12-31'},
+                 dict(event, maNhom=10)):
         rejected = client.put(path, headers=headers, json=body)
         assert rejected.status_code == 400
         assert rejected.headers['content-type'].startswith('application/problem+json')
