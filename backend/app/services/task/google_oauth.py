@@ -12,8 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.models.auth_session import GoogleOAuthState
+from app.services.utility.temporary_store import lock, oauth_states, clear_google_states
 from app.models.user import User
+from app.services.entity import users as user_entity
 from app.schemas.auth import GoogleAuthUrlDto, LinkGoogleRequest
 from app.services.utility.errors import AppError
 
@@ -40,10 +41,8 @@ def authorization_url(db: Session, user_id: int) -> GoogleAuthUrlDto:
     state = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(sha256(verifier.encode()).digest()).rstrip(b'=').decode()
-    db.add(GoogleOAuthState(state_hash=sha256(state.encode()).hexdigest(), user_id=user_id,
-                            verifier_encrypted=cipher.encrypt(verifier.encode()).decode(),
-                            expires_at=datetime.now(timezone.utc) + timedelta(minutes=10)))
-    db.commit()
+    with lock:
+        oauth_states[sha256(state.encode()).hexdigest()] = (user_id, cipher.encrypt(verifier.encode()).decode())
     params = dict(client_id=settings.GOOGLE_CLIENT_ID, redirect_uri=settings.GOOGLE_REDIRECT_URI,
                   response_type='code', scope=SCOPE, state=state, access_type='offline',
                   prompt='consent', code_challenge=challenge, code_challenge_method='S256')
@@ -54,17 +53,16 @@ def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
     cipher = config()
     if request.redirect_uri != settings.GOOGLE_REDIRECT_URI or not request.state.isascii() or len(request.state) > 128:
         raise AppError(400)
-    state = db.scalar(select(GoogleOAuthState).where(
-        GoogleOAuthState.state_hash == sha256(request.state.encode()).hexdigest()).with_for_update())
-    if state is None or state.user_id != user_id or state.expires_at <= datetime.now(timezone.utc):
-        raise AppError(400)
+    key = sha256(request.state.encode()).hexdigest()
+    with lock:
+        pending = oauth_states.get(key)
+        if pending is None or pending[0] != user_id:
+            raise AppError(400)
+        del oauth_states[key]
     try:
-        verifier = cipher.decrypt(state.verifier_encrypted.encode()).decode()
+        verifier = cipher.decrypt(pending[1].encode()).decode()
     except (InvalidToken, UnicodeError):
         raise AppError(500) from None
-    # Consume state before network calls; a retry requires a fresh authorization.
-    db.delete(state)
-    db.commit()
     try:
         with httpx.Client(timeout=10, follow_redirects=False) as client:
             token_response = client.post('https://oauth2.googleapis.com/token', data={
@@ -105,7 +103,7 @@ def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
             or not isinstance(calendar_id, str) or not calendar_id
             or 'https://www.googleapis.com/auth/calendar' not in scopes):
         raise AppError(502)
-    user = db.get(User, user_id)
+    user = user_entity.get_user(db, user_id)
     if user is None:
         raise AppError(401)
     if user.ma_tk_google and user.ma_tk_google != google_id:
@@ -127,3 +125,22 @@ def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
         raise
     db.refresh(user)
     return user
+
+
+def pending_user(state: str) -> int | None:
+    if not state.isascii() or len(state) > 128:
+        return None
+    with lock:
+        pending = oauth_states.get(sha256(state.encode()).hexdigest())
+        return pending[0] if pending else None
+
+
+def unlink_google(db: Session, user_id: int) -> None:
+    user = user_entity.get_user(db, user_id)
+    user.ma_tk_google = user.email_google = user.ma_lich_google = user.refresh_token = None
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    clear_google_states(user_id)

@@ -62,7 +62,7 @@ def test_invalid_tokens_return_401(client, value):
     response = client.get("/protected", headers=headers)
     assert response.status_code == 401
     assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json()["code"] == "UNAUTHORIZED"
+    assert response.json()["maLoi"] == "CHUA_XAC_THUC"
 
 
 def test_missing_key_fails_closed(client, monkeypatch):

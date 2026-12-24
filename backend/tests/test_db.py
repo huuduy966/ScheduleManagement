@@ -51,7 +51,7 @@ def dl(db):
 def test_du_7_bang():
     assert set(inspect(engine).get_table_names()) - {"alembic_version"} == {
         "Users", "Groups", "GroupMembers", "ScheduleEvents",
-        "WorkNotes", "EventAllowedViewers", "GoogleSyncLogs", "AuthSessions", "GoogleOAuthStates"}
+        "WorkNotes", "EventAllowedViewers", "GoogleSyncLogs"}
 
 
 def test_email_khong_trung(db, dl):

@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
     GOOGLE_REDIRECT_URI: str | None = None
     GOOGLE_TOKEN_ENCRYPTION_KEY: SecretStr | None = None
-    API_PREFIX: str = "/api/v1"
+    API_PREFIX: str = "/api"
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
 
     @field_validator("JWT_SECRET_KEY")

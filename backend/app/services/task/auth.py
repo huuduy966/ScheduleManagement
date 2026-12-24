@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.user import User
-from app.models.auth_session import AuthSession
+from app.services.entity import users as user_entity
+from app.services.utility.temporary_store import lock, refresh_sessions, revoke_user
 from app.schemas.auth import AuthResponse, LoginRequest, RegisterRequest
 from app.schemas.user import UserDto
 from app.services.utility.errors import AppError
@@ -25,8 +26,8 @@ dummy_hash = password_hasher.hash("not-a-real-user-password")
 def register_user(db: Session, request: RegisterRequest) -> User:
     user = User(email=request.email, ho_ten=request.ho_ten,
                 mat_khau_bam=password_hasher.hash(request.mat_khau))
-    db.add(user)
     try:
+        user_entity.add_user(db, user)
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -51,14 +52,14 @@ def issue_tokens(db: Session, user: User) -> AuthResponse:
                         "token_type": "access"}, key, algorithm="HS256")
     refresh = jwt.encode({"sub": str(user.ma_nd), "exp": int(refresh_exp.timestamp()),
                           "token_type": "refresh", "jti": jti}, key, algorithm="HS256")
-    db.add(AuthSession(token_hash=sha256(jti.encode()).hexdigest(), user_id=user.ma_nd,
-                       expires_at=refresh_exp))
+    with lock:
+        refresh_sessions[sha256(jti.encode()).hexdigest()] = user.ma_nd
     return AuthResponse(access_token=token, refresh_token=refresh, het_han_luc=expires,
                         nguoi_dung=UserDto.model_validate(user))
 
 
 def login(db: Session, request: LoginRequest) -> AuthResponse:
-    user = db.scalar(select(User).where(User.email == request.email))
+    user = user_entity.find_by_email(db, request.email)
     try:
         verified = password_hasher.verify(user.mat_khau_bam if user else dummy_hash, request.mat_khau)
     except (VerificationError, InvalidHashError):
@@ -66,7 +67,6 @@ def login(db: Session, request: LoginRequest) -> AuthResponse:
     if not user or not verified:
         raise AppError(401)
     response = issue_tokens(db, user)
-    db.commit()
     return response
 
 
@@ -85,14 +85,37 @@ def refresh_tokens(db: Session, token: str) -> AuthResponse:
         token_hash = sha256(jti.encode()).hexdigest()
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
         raise AppError(401) from None
-    session = db.scalar(select(AuthSession).where(AuthSession.token_hash == token_hash).with_for_update())
-    if (session is None or session.user_id != int(sub)
-            or session.expires_at <= datetime.now(timezone.utc)):
-        raise AppError(401)
-    user = db.get(User, session.user_id)
-    if user is None:
-        raise AppError(401)
-    db.delete(session)
-    response = issue_tokens(db, user)
-    db.commit()
-    return response
+    with lock:
+        owner = refresh_sessions.get(token_hash)
+        if owner != int(sub):
+            raise AppError(401)
+        user = user_entity.get_user(db, owner)
+        if user is None:
+            del refresh_sessions[token_hash]
+            raise AppError(401)
+        response = issue_tokens(db, user)
+        del refresh_sessions[token_hash]
+        return response
+
+
+def update_profile(db: Session, user_id: int, request):
+    user = user_entity.get_user(db, user_id)
+    if request.mat_khau_cu is not None:
+        try:
+            valid = password_hasher.verify(user.mat_khau_bam, request.mat_khau_cu)
+        except (VerificationError, InvalidHashError):
+            valid = False
+        if not valid:
+            raise AppError(400)
+        user.mat_khau_bam = password_hasher.hash(request.mat_khau_moi)
+    if request.ho_ten is not None:
+        user.ho_ten = request.ho_ten
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    if request.mat_khau_cu is not None:
+        revoke_user(user_id)
+    db.refresh(user)
+    return user
