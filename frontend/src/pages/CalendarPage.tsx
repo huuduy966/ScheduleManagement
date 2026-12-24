@@ -6,8 +6,10 @@ import { Dialog, Modal } from '../components/ui/Feedback'
 import { Input, Button } from '../components/ui/Controls'
 import { useNarrow } from '../hooks/useNarrow'
 import { timeLabel, useCalendar } from '../features/calendar/useCalendar'
-import { SampleGrid } from '../features/calendar/SampleGrid'
-import { calendarName, type Sample } from '../mocks/fixtures'
+import { CalendarGrid } from '../features/calendar/CalendarGrid'
+import type { CalendarItem } from '../features/calendar/calendarLayout'
+import { createMock } from '../mocks/eventService'
+import { calendarName, fixtures } from '../mocks/fixtures'
 import '../features/calendar/colors.css'
 import css from './calendar.module.css'
 
@@ -29,11 +31,12 @@ const hints: Record<string, string> = {
     'Đổi sáng tối bằng nút mặt trăng hoặc mặt trời trên thanh công cụ. Lựa chọn sẽ được lưu trên thiết bị này.',
 }
 export default function CalendarPage() {
-  const calendar = useCalendar()
+  const [db] = useState(() => createMock(fixtures()))
+  const calendar = useCalendar(db, 101)
   const narrow = useNarrow()
   const [expanded, setExpanded] = useState(initialSidebar)
   const [drawer, setDrawer] = useState(false)
-  const [panel, setPanel] = useState<Sample | string | null>(null)
+  const [panel, setPanel] = useState<CalendarItem | string | null>(null)
   const [query, setQuery] = useState('')
   useEffect(() => {
     if (!narrow) setDrawer(false)
@@ -71,7 +74,7 @@ export default function CalendarPage() {
     e.tieuDe.toLocaleLowerCase('vi').includes(query.trim().toLocaleLowerCase('vi')),
   )
   if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản FE-3 chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
+    return <p role="alert">Bản FE-4 chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
   return (
     <div className={css.layout}>
       {!narrow && (
@@ -89,7 +92,14 @@ export default function CalendarPage() {
             setPanel('Tìm kiếm')
           }}
         />
-        <SampleGrid calendar={calendar} show={setPanel} />
+        {calendar.error ? (
+          <div role="alert">
+            {calendar.error}
+            <Button onClick={calendar.refresh}>Thử lại</Button>
+          </div>
+        ) : (
+          <CalendarGrid calendar={calendar} show={setPanel} />
+        )}
       </main>
       {narrow && drawer && (
         <Modal label="Thanh bên" className={css.drawer} onClose={closeDrawer}>

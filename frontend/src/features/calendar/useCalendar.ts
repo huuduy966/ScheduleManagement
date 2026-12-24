@@ -1,41 +1,83 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import {
   addDays,
   addMonths,
   eachDayOfInterval,
-  endOfMonth,
   endOfWeek,
   format,
   isSameDay,
-  startOfMonth,
+  parseISO,
   startOfWeek,
 } from 'date-fns'
-import { today, now, events, type CalendarId, type Sample } from '../../mocks/fixtures'
-
-export const views = ['Ngày', 'Tuần', 'Tháng'] as const
-type View = (typeof views)[number]
+import { type CalendarId } from '../../mocks/fixtures'
+import type { MockCalendar } from '../../mocks/eventService'
+import { localParts, visibleRange, type View } from './calendarDates'
+import { project, type CalendarItem } from './calendarLayout'
+import { isProblem, message } from '../../services/eventService'
+export { monthDays, views } from './calendarDates'
 export function clock(minutes: number) {
   return [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(':')
 }
-export const timeLabel = (item: Sample) =>
+export const timeLabel = (item: CalendarItem) =>
   item.allDay ? 'Cả ngày' : clock(item.start) + ' – ' + clock(item.end)
 export const weekday = (date: Date) => (date.getDay() ? 'Thứ ' + (date.getDay() + 1) : 'CN')
 export const monthTitle = (day: Date) => format(day, "'Tháng' M, yyyy")
 const monday = { weekStartsOn: 1 } as const
-export function monthDays(date: Date) {
-  return eachDayOfInterval({
-    start: startOfWeek(startOfMonth(date), monday),
-    end: endOfWeek(endOfMonth(date), monday),
-  })
-}
-export function useCalendar() {
+
+export function useCalendar(db: MockCalendar, user: number) {
+  const [instant, setInstant] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setInstant(new Date()), 15000)
+    return () => clearInterval(timer)
+  }, [])
+  const local = localParts(instant)
+  const today = parseISO(local.day)
+  const now = local.minutes
   const [date, setDate] = useState(today)
   const [view, setView] = useState<View>(() =>
     matchMedia('(max-width:719px)').matches ? 'Ngày' : 'Tuần',
   )
   const [hidden, setHidden] = useState<CalendarId[]>([])
-  const visible = events.filter((item) => !hidden.includes(item.maNhom))
-  const next = visible.find((item) => isSameDay(item.date, today) && item.start > now)
+  const [revision, setRevision] = useState(0)
+  const refresh = () => setRevision((n) => n + 1)
+  const personal = useMemo(() => db.personal(user), [db, user])
+  const groups = useMemo(() => db.groups(user), [db, user])
+  const range = visibleRange(view, date)
+  const key = [user, range.from, range.to, revision].join('/')
+  const [result, setResult] = useState<{ key: string; items: CalendarItem[]; error?: string }>()
+  const { from, to } = range
+  useEffect(() => {
+    let active = true
+    Promise.all([personal.list({ from, to }), groups.list({ from, to })])
+      .then((lists) => {
+        if (!active) return
+        const items = lists
+          .flat()
+          .map((e) => project(e))
+          .sort((a, b) => a.from.localeCompare(b.from) || a.start - b.start)
+        setResult({ key, items })
+      })
+      .catch((error) => {
+        if (active)
+          setResult({
+            key,
+            items: [],
+            error: isProblem(error)
+              ? error.status === 422
+                ? 'Kỳ xem không hợp lệ.'
+                : message(error)
+              : 'Mất kết nối. Không tải được lịch.',
+          })
+      })
+    return () => {
+      active = false
+    }
+  }, [from, to, key, personal, groups])
+  const ready = result?.key === key
+  const visible = ready ? result.items.filter((e) => !hidden.includes(e.maNhom)) : []
+  const next = visible.find(
+    (item) => !item.allDay && isSameDay(item.date, today) && item.start > now,
+  )
   const week = eachDayOfInterval({ start: startOfWeek(date, monday), end: endOfWeek(date, monday) })
   const period =
     view === 'Ngày'
@@ -53,6 +95,28 @@ export function useCalendar() {
   function toggle(id: CalendarId) {
     setHidden((last) => (last.includes(id) ? last.filter((v) => v !== id) : [...last, id]))
   }
-  return { date, setDate, view, setView, hidden, toggle, visible, next, week, period, step }
+
+  return {
+    date,
+    setDate,
+    view,
+    setView,
+    hidden,
+    toggle,
+    visible,
+    next,
+    week,
+    period,
+    step,
+    now,
+    today,
+    refresh,
+    loading: !ready,
+    error: ready ? result.error : undefined,
+    personal,
+    groups,
+    user,
+    db,
+  }
 }
 export type Calendar = ReturnType<typeof useCalendar>

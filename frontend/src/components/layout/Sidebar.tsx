@@ -11,14 +11,15 @@ import {
 } from 'lucide-react'
 import { AstralSky } from '../astral/AstralSky'
 import { Button, Checkbox, IconButton } from '../ui/Controls'
-import { calendars, now, palette, type Sample } from '../../mocks/fixtures'
+import type { CalendarItem } from '../../features/calendar/calendarLayout'
+import { calendars, palette } from '../../mocks/fixtures'
 import { MiniCalendar } from '../../features/calendar/MiniCalendar'
 import { timeLabel, type Calendar } from '../../features/calendar/useCalendar'
 import css from './sidebar.module.css'
 
-type Props = { calendar: Calendar; close?: () => void; show: (name: string | Sample) => void }
+type Props = { calendar: Calendar; close?: () => void; show: (name: string | CalendarItem) => void }
 export function Sidebar({ calendar: c, close, show }: Props) {
-  const next = c.next
+  const { next, now } = c
   return (
     <aside className={css.sidebar}>
       <AstralSky minutes={now} />

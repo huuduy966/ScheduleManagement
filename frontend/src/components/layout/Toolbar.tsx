@@ -9,7 +9,6 @@ import {
 } from 'lucide-react'
 import { IconButton, SegmentedControl } from '../ui/Controls'
 import { monthTitle, views, type Calendar } from '../../features/calendar/useCalendar'
-import { today } from '../../mocks/fixtures'
 import { useTheme } from '../../hooks/useTheme'
 import css from './toolbar.module.css'
 
@@ -39,7 +38,7 @@ export function Toolbar({ calendar: c, toggle, expanded, search }: Props) {
         <button aria-label="Kỳ trước" onClick={() => c.step(-1)}>
           <ChevronLeft />
         </button>
-        <button onClick={() => c.setDate(today)}>Hôm nay</button>
+        <button onClick={() => c.setDate(c.today)}>Hôm nay</button>
         <button aria-label="Kỳ sau" onClick={() => c.step(1)}>
           <ChevronRight />
         </button>

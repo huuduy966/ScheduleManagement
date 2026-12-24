@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 const preview = process.env.TEST_BUILD === '1'
-const baseURL = preview ? 'http://localhost:4173' : 'http://localhost:5173'
+const baseURL = preview ? 'http://localhost:4173' : 'http://localhost:5174'
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
@@ -19,7 +19,7 @@ export default defineConfig({
     video: process.env.ASTRAL_PROOF ? 'on' : 'off',
   },
   webServer: {
-    command: preview ? 'npm run preview' : 'npm run dev',
+    command: preview ? 'npm run preview' : 'npm run dev -- --port 5174',
     url: baseURL,
     reuseExistingServer: false,
     timeout: 60000,

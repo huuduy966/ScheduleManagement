@@ -1,0 +1,317 @@
+import { format, isSameDay, isSameMonth, isWeekend } from 'date-fns'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { palette, calendarName } from '../../mocks/fixtures'
+import { Button } from '../../components/ui/Controls'
+import { Dialog } from '../../components/ui/Feedback'
+import { layoutDay, onDay, type CalendarItem, type Segment } from './calendarLayout'
+import { clock, monthDays, timeLabel, weekday, type Calendar } from './useCalendar'
+import { dayKey } from './calendarDates'
+import css from './grid.module.css'
+type Props = {
+  calendar: Calendar
+  show: (event: CalendarItem) => void
+  create?: (date: Date, hour: number) => void
+}
+type More = (items: CalendarItem[], date: Date) => void
+const hours = Array.from({ length: 24 }, (_, i) => i)
+function DayHeading({ day, selected }: { day: Date; selected: boolean }) {
+  return (
+    <div className={css.label} data-active={selected}>
+      {weekday(day)} <strong>{day.getDate()}</strong>
+    </div>
+  )
+}
+function Orbit() {
+  return (
+    <svg className={css.orbit} viewBox="0 0 1120 57" preserveAspectRatio="none" aria-hidden>
+      <path
+        d="M0 34 C120 55 1040 57 1120 37"
+        stroke="currentColor"
+        fill="none"
+        strokeWidth=".6"
+        opacity=".52"
+      />
+      {[119, 245, 363, 621, 770, 994].map((x, i) => (
+        <circle key={x} cx={x} cy={[43, 46, 49, 50, 48, 45][i]} r="1.4" />
+      ))}
+      <circle cx="445" cy="50" r="5" opacity=".22" />
+      <circle cx="445" cy="50" r="2" />
+      <text x="190" y="18">
+        ✦
+      </text>
+      <text x="364" y="36">
+        ✦
+      </text>
+      <text x="700" y="19">
+        ✦
+      </text>
+      <text x="960" y="42">
+        ✦
+      </text>
+    </svg>
+  )
+}
+
+function describe(e: CalendarItem) {
+  return [e.tieuDe, calendarName(e.maNhom), timeLabel(e)].join(', ')
+}
+function MonthView({ calendar: c, show, more }: Props & { more: More }) {
+  return (
+    <section aria-label="Lưới lịch" className={css.month}>
+      {monthDays(c.date).map((day) => {
+        const items = c.visible.filter((e) => onDay(e, day))
+        return (
+          <div
+            key={dayKey(day)}
+            data-active={isSameDay(day, c.date)}
+            data-outside={!isSameMonth(day, c.date)}
+            data-date={dayKey(day)}
+          >
+            <button
+              aria-label={'Mở ngày ' + format(day, 'dd/MM/yyyy')}
+              onClick={() => {
+                c.setDate(day)
+                c.setView('Ngày')
+              }}
+            >
+              <span>{weekday(day)}</span> {day.getDate()}
+            </button>
+            {items.slice(0, 2).map((e) => (
+              <button
+                key={e.maSuKien}
+                data-id={e.maSuKien}
+                data-color={palette(e.maNhom)}
+                aria-label={describe(e)}
+                onClick={() => show(e)}
+              >
+                {e.tieuDe}
+              </button>
+            ))}
+            {items.length > 2 && (
+              <button
+                aria-label={
+                  'Xem thêm ' + (items.length - 2) + ' sự kiện ngày ' + format(day, 'dd/MM')
+                }
+                onClick={() => more(items, day)}
+              >
+                +{items.length - 2}
+              </button>
+            )}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+// Gom cụm quá chật thành một nút. Các thẻ ngắn sát nhau cũng cần đủ chỗ bấm.
+function blocks(slices: Segment[]) {
+  const groups: Segment[][] = []
+  for (const slice of slices) {
+    const last = groups.at(-1)
+    if (
+      last &&
+      last.some(
+        (s) => s.cluster === slice.cluster || (s.start + 24 > slice.start && s.end <= slice.start),
+      )
+    )
+      last.push(slice)
+    else groups.push([slice])
+  }
+  return groups.flatMap((group) =>
+    group.some((s) => s.lanes > 2 || s.cluster !== group[0].cluster)
+      ? [group]
+      : group.map((s) => [s]),
+  )
+}
+function position(start: number, end: number, lane = 0, lanes = 1): CSSProperties {
+  return {
+    top: 'calc(var(--hour-height) * ' + Math.min(start, 1416) / 60 + ')',
+    height: 'max(22px, calc(var(--hour-height) * ' + (end - start) / 60 + ' - 2px))',
+    left: lane === 1 ? 'calc(50% + 2px)' : undefined,
+    right: lane === 0 && lanes === 2 ? 'calc(50% + 2px)' : undefined,
+  }
+}
+function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
+  const { today, now } = c
+  const days = c.view === 'Ngày' ? [c.date] : c.week
+  const panel = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = panel.current!
+    el.scrollTop = 7 * parseFloat(getComputedStyle(el).getPropertyValue('--hour-height'))
+  }, [c.view])
+  useLayoutEffect(() => {
+    const el = panel.current
+    if (!el) return
+    el.scrollLeft = 0
+    if (c.view === 'Tuần' && el.scrollWidth > el.clientWidth) {
+      const i = (c.date.getDay() + 6) % 7
+      const axis = parseFloat(getComputedStyle(el).getPropertyValue('--axis-width'))
+      el.scrollLeft = Math.max(
+        0,
+        axis + ((el.scrollWidth - axis) * (i + 0.5)) / 7 - el.clientWidth / 2,
+      )
+    }
+  }, [c.view, c.date])
+  const includesToday = days.some((d) => isSameDay(d, today))
+
+  const hasAllDay = days.some((d) => c.visible.some((e) => e.allDay && onDay(e, d)))
+  const style = {
+    '--days': days.length,
+    '--rows': hours.length,
+    '--all-height': hasAllDay ? '51px' : '39px',
+    '--now': now / 60,
+  } as CSSProperties
+  function card(event: CalendarItem, s?: Segment) {
+    return (
+      <button
+        key={event.maSuKien}
+        data-id={event.maSuKien}
+        className={css.event}
+        style={s ? position(s.start, s.end, s.lane, s.lanes) : undefined}
+        aria-label={describe(event)}
+        title={describe(event)}
+        data-next={event === c.next}
+        data-color={palette(event.maNhom)}
+        data-split={s?.lanes === 2}
+        data-compact={!!s && s.end - s.start < 55}
+        data-short={!!s && s.end - s.start < 44}
+        onClick={() => show(event)}
+      >
+        <strong>{event.tieuDe}</strong>
+        {!event.allDay && <span>{timeLabel(event)}</span>}
+      </button>
+    )
+  }
+  return (
+    <section className={css.panel} ref={panel} aria-label="Lưới lịch">
+      <div className={css.grid} style={style} data-week={c.view === 'Tuần'}>
+        <div className={css.head}>
+          <small>GMT+7</small>
+          {days.map((d) => (
+            <DayHeading key={d.getTime()} day={d} selected={isSameDay(d, c.date)} />
+          ))}
+          <Orbit />
+        </div>
+        <div className={css.all}>
+          <div>Cả ngày</div>
+          {days.map((day) => {
+            const items = c.visible.filter((e) => e.allDay && onDay(e, day))
+            return (
+              <div
+                key={dayKey(day)}
+                data-date={dayKey(day)}
+                data-active={isSameDay(day, c.date)}
+                data-weekend={isWeekend(day)}
+              >
+                {items.length > 1 ? (
+                  <button className={css.more} onClick={() => more(items, day)}>
+                    {items.length} sự kiện
+                  </button>
+                ) : (
+                  items.map((e) => card(e))
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <div className={css.body}>
+          <div className={css.axis}>
+            {hours.map((hour) => (
+              <div key={hour}>
+                {includesToday && hour === Math.floor(now / 60) ? null : clock(hour * 60)}
+              </div>
+            ))}
+          </div>
+          {days.map((day) => (
+            <div
+              key={dayKey(day)}
+              className={css.day}
+              data-date={dayKey(day)}
+              data-active={isSameDay(day, c.date)}
+              data-weekend={isWeekend(day)}
+            >
+              {create &&
+                hours.map((h) => (
+                  <button
+                    key={'slot' + h}
+                    className={css.slot}
+                    tabIndex={h === 9 ? 0 : -1}
+                    aria-label={'Tạo lúc ' + clock(h * 60) + ' ngày ' + format(day, 'dd/MM')}
+                    onClick={() => create(day, h)}
+                    onKeyDown={(e) => {
+                      const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+                      if (step) {
+                        e.preventDefault()
+                        e.currentTarget.parentElement?.querySelectorAll('button')[h + step]?.focus()
+                      }
+                    }}
+                  />
+                ))}
+              {blocks(layoutDay(c.visible, day)).map((group) => {
+                const s = group[0]
+                if (group.length === 1) return card(s.event, s)
+                const last = Math.max(...group.map((g) => g.end))
+                return (
+                  <button
+                    key={s.event.maSuKien}
+                    className={css.more}
+                    style={position(s.start, last)}
+                    onClick={() =>
+                      more(
+                        group.map((g) => g.event),
+                        day,
+                      )
+                    }
+                  >
+                    {group.length} sự kiện{' '}
+                    <span>
+                      {clock(s.start)} – {clock(last)}
+                    </span>
+                  </button>
+                )
+              })}
+              {isSameDay(day, today) && <i aria-hidden>✦</i>}
+            </div>
+          ))}
+          {includesToday && (
+            <div className={css.line}>
+              <time>{clock(now)}</time>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  )
+}
+export function CalendarGrid(props: Props) {
+  const [list, setList] = useState<{ items: CalendarItem[]; date: Date }>()
+  const more: More = (items, date) => setList({ items, date })
+  const View = props.calendar.view === 'Tháng' ? MonthView : TimeGrid
+  return (
+    <>
+      <View {...props} more={more} />
+      {list && (
+        <Dialog
+          label={'Lịch ngày ' + format(list.date, 'dd/MM/yyyy')}
+          onClose={() => setList(undefined)}
+        >
+          <div className={css.list}>
+            {list.items.map((e) => (
+              <Button
+                key={e.maSuKien}
+                data-id={e.maSuKien}
+                onClick={() => {
+                  setList(undefined)
+                  props.show(e)
+                }}
+              >
+                {timeLabel(e)} · {e.tieuDe}
+              </Button>
+            ))}
+          </div>
+        </Dialog>
+      )}
+    </>
+  )
+}

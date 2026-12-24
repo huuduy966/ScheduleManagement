@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test('F1.4 contrast on rendered M0 including gradients', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T13:25:00+07:00'))
   await page.setViewportSize({ width: 1440, height: 1024 })
   await page.goto('/')
   const trigger = page.getByRole('button', { name: 'Thanh bên' })

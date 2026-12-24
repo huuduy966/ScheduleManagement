@@ -2,7 +2,8 @@ import { useRef } from 'react'
 import { format, isSameDay, isSameMonth, addMonths, addDays } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthDays, monthTitle, type Calendar } from '../useCalendar'
-import { palette, today } from '../../../mocks/fixtures'
+import { onDay } from '../calendarLayout'
+import { palette } from '../../../mocks/fixtures'
 import css from './mini.module.css'
 
 export function MiniCalendar({ calendar: c }: { calendar: Calendar }) {
@@ -33,16 +34,14 @@ export function MiniCalendar({ calendar: c }: { calendar: Calendar }) {
         {days.map((day, i) => {
           const chosen = isSameDay(day, c.date)
           const marks = [
-            ...new Set(
-              c.visible.filter((e) => isSameDay(e.date, day)).map((e) => palette(e.maNhom)),
-            ),
+            ...new Set(c.visible.filter((e) => onDay(e, day)).map((e) => palette(e.maNhom))),
           ]
           return (
             <button
               key={i}
               aria-label={format(day, 'dd/MM/yyyy')}
               aria-pressed={chosen}
-              aria-current={isSameDay(day, today) ? 'date' : undefined}
+              aria-current={isSameDay(day, c.today) ? 'date' : undefined}
               tabIndex={chosen ? 0 : -1}
               data-week={c.week.some((d) => isSameDay(d, day))}
               data-outside={!isSameMonth(day, c.date)}

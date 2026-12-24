@@ -4,6 +4,9 @@ const button = (p: Page, name: string) => p.getByRole('button', { name, exact: t
 const sidebar = (p: Page) => p.getByRole('complementary')
 const grid = (p: Page) => p.getByRole('region', { name: 'Lưới lịch' })
 const menu = (p: Page) => button(p, 'Thanh bên')
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T13:25:00+07:00'))
+})
 async function open(page: Page, width: number, height: number) {
   await page.setViewportSize({ width, height })
   await page.goto('/')
