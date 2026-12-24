@@ -14,8 +14,23 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
     DATABASE_URL: SecretStr
+    JWT_SECRET_KEY: SecretStr | None = None
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    GOOGLE_REDIRECT_URI: str | None = None
+    GOOGLE_TOKEN_ENCRYPTION_KEY: SecretStr | None = None
     API_PREFIX: str = "/api"
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    GOOGLE_SYNC_ENABLED: bool = False
+    GOOGLE_SERVICE_ACCOUNT_FILE: str | None = None
+    GOOGLE_CALENDAR_DEFAULT_TZ: str = "Asia/Ho_Chi_Minh"
+
+    @field_validator("JWT_SECRET_KEY")
+    @classmethod
+    def validate_jwt_secret(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and len(value.get_secret_value().encode("utf-8")) < 32:
+            raise ValueError("JWT_SECRET_KEY phải có ít nhất 32 byte")
+        return value
 
     @field_validator("DATABASE_URL")
     @classmethod
