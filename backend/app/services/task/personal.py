@@ -69,13 +69,14 @@ def update_event(db, user_id, event_id, request):
     if request.che_do_xem not in (None, CheDoXem.RiengTu) or request.danh_sach_nguoi_xem:
         raise AppError(403)
     try:
-        values = request.model_dump(exclude_unset=True, exclude={'che_do_xem', 'danh_sach_nguoi_xem'})
-        if 'gio_bat_dau' in values:
-            event.ngay_bat_dau = event.ngay_ket_thuc = None
-        if 'ngay_bat_dau' in values:
-            event.gio_bat_dau = event.gio_ket_thuc = None
-        for name, value in values.items():
-            setattr(event, name, value)
+        # PUT thay cả khoảng thời gian, kể cả khi đổi giữa lịch cả ngày và theo giờ.
+        event.tieu_de = request.tieu_de
+        event.gio_bat_dau, event.gio_ket_thuc = request.gio_bat_dau, request.gio_ket_thuc
+        event.ngay_bat_dau, event.ngay_ket_thuc = request.ngay_bat_dau, request.ngay_ket_thuc
+        if 'mo_ta' in request.model_fields_set:
+            event.mo_ta = request.mo_ta
+        if 'mui_gio' in request.model_fields_set:
+            event.mui_gio = request.mui_gio
         check_time_order(event)
         mark_pending(db, user_id, event)
         commit(db)

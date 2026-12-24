@@ -65,7 +65,7 @@ def test_register_login_and_me(auth_client):
     assert client.get('/api/users/me', headers={'Authorization': f"Bearer {replacement['refreshToken']}"}).status_code == 401
     headers = {'Authorization': f"Bearer {replacement['accessToken']}"}
     assert client.put('/api/users/me', headers=headers, json={}).status_code == 400
-    assert client.put('/api/users/me', headers=headers, json={'matKhauCu': 'bad', 'matKhauMoi': 'new-password'}).status_code == 400
+    assert client.put('/api/users/me', headers=headers, json={'hoTen': 'Mới', 'matKhauCu': 'bad', 'matKhauMoi': 'new-password'}).status_code == 400
     updated = client.put('/api/users/me', headers=headers, json={'hoTen': 'Mới',
         'matKhauCu': 'test-password-123', 'matKhauMoi': 'new-password'})
     assert updated.status_code == 200 and updated.json()['hoTen'] == 'Mới'

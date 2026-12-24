@@ -22,7 +22,9 @@ def register(request: RegisterRequest, db: Db):
 def authenticate(request: LoginRequest, db: Db):
     return login(db, request)
 
-@router.post('/auth/refresh', response_model=AuthResponse, responses=error_responses(400, 401))
+@router.post('/auth/refresh', response_model=AuthResponse, responses=error_responses(400, 401),
+             operation_id='refreshToken',
+             openapi_extra={'x-task-service': ['TSK-01'], 'x-use-case': ['1.4.1']})
 def refresh(request: RefreshTokenRequest, db: Db):
     return refresh_tokens(db, request.refresh_token)
 

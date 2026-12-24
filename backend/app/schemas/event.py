@@ -40,8 +40,9 @@ def _kiem_tra_nguoi_xem(che_do: CheDoXem | None, nguoi_xem: list[int] | None) ->
 
 
 class UpdateEventRequest(Schema):
+    model_config = ConfigDict(json_schema_extra=_time_schema, extra="forbid")
 
-    tieu_de: Ten | None = None
+    tieu_de: Ten
     mo_ta: str | None = None
     # AwareDatetime bắt buộc có múi giờ, ví dụ 2026-12-25T09:00:00+07:00
     gio_bat_dau: AwareDatetime | None = None
@@ -64,40 +65,38 @@ class UpdateEventRequest(Schema):
             raise ValueError("Cần YYYY-MM-DD hoặc thời gian RFC 3339 có múi giờ.")
         return parsed
 
+    @field_validator("mui_gio")
+    @classmethod
+    def kiem_tra_mui_gio(cls, value):
+        # Không gán lại self.mui_gio. Khi không gửi trường này, PUT giữ múi giờ cũ.
+        zone = value or MUI_GIO_MAC_DINH
+        try:
+            ZoneInfo(zone)
+        except (KeyError, ValueError, OSError):
+            raise PydanticCustomError(
+                "MUI_GIO_KHONG_HOP_LE", "Múi giờ không có trong danh mục IANA.") from None
+        return zone
+
     @model_validator(mode="after")
     def kiem_tra(self):
         gio = (self.gio_bat_dau, self.gio_ket_thuc)
         ngay = (self.ngay_bat_dau, self.ngay_ket_thuc)
         theo_gio = None not in gio and ngay == (None, None)
         ca_ngay = None not in ngay and gio == (None, None)
-        has_time = bool(self.model_fields_set & {"gio_bat_dau", "gio_ket_thuc", "ngay_bat_dau", "ngay_ket_thuc"})
-        if not self.model_fields_set or ("tieu_de" in self.model_fields_set and self.tieu_de is None):
-            raise ValueError("Cần ít nhất một trường hợp lệ.")
-        if has_time and not (theo_gio or ca_ngay):
+        if not (theo_gio or ca_ngay):
             raise PydanticCustomError(
                 "THOI_GIAN_KHONG_HOP_LE",
                 "Cần đúng một cặp thời gian theo giờ hoặc một cặp ngày.")
-
-        self.mui_gio = self.mui_gio or MUI_GIO_MAC_DINH
-        try:
-            ZoneInfo(self.mui_gio)
-        except (KeyError, ValueError, OSError):
-            raise PydanticCustomError(
-                "MUI_GIO_KHONG_HOP_LE", "Múi giờ không có trong danh mục IANA.") from None
 
         _kiem_tra_nguoi_xem(self.che_do_xem, self.danh_sach_nguoi_xem)
         return self
 
 
 class CreateEventRequest(UpdateEventRequest):
-    model_config = ConfigDict(json_schema_extra=_time_schema)
-    tieu_de: Ten
     ma_nhom: int | None = None  # có giá trị khi tạo sự kiện nhóm
 
     @model_validator(mode="after")
     def kiem_tra_nhom(self):
-        if self.gio_bat_dau is None and self.ngay_bat_dau is None:
-            raise ValueError("Cần một cặp thời gian.")
         if self.ma_nhom is not None and self.che_do_xem == CheDoXem.RiengTu:
             raise PydanticCustomError(
                 "CHE_DO_XEM_KHONG_HOP_LE", "Sự kiện nhóm không dùng chế độ RiengTu.")

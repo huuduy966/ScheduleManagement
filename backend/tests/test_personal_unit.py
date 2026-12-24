@@ -27,7 +27,13 @@ def test_update_preserves_unmodified_fields(monkeypatch):
     event, db = sample_event(), Mock()
     monkeypatch.setattr(personal.entity, 'get_event', lambda db, event_id: event)
     monkeypatch.setattr(personal.entity, 'get_user', lambda db, user_id: SimpleNamespace(ma_tk_google=None))
-    result = personal.update_event(db, 1, 7, UpdateEventRequest(tieu_de='Mới'))
+    event.mui_gio = 'America/New_York'
+    event.mo_ta = 'Giữ nguyên'
+    request = UpdateEventRequest(tieu_de='Mới', ngay_bat_dau=event.ngay_bat_dau,
+                                 ngay_ket_thuc=event.ngay_ket_thuc)
+    assert 'mui_gio' not in request.model_fields_set
+    result = personal.update_event(db, 1, 7, request)
+    assert result.mui_gio == 'America/New_York' and result.mo_ta == 'Giữ nguyên'
     assert result.tieu_de == 'Mới' and result.ngay_bat_dau == date(2026, 12, 23)
     db.commit.assert_called_once()
 
@@ -43,7 +49,7 @@ def test_ownership_and_time_errors_rollback(monkeypatch):
         personal.event_for_user(db, 1, 7)
     assert group_denied.value.status == 403
     event.ma_nhom = None
-    request = UpdateEventRequest(ngay_bat_dau='2026-12-24', ngay_ket_thuc='2026-12-23')
+    request = UpdateEventRequest(tieu_de='Sai', ngay_bat_dau='2026-12-24', ngay_ket_thuc='2026-12-23')
     with pytest.raises(AppError) as invalid:
         personal.update_event(db, 1, 7, request)
     assert invalid.value.status == 422
