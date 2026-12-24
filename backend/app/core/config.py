@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     GOOGLE_TOKEN_ENCRYPTION_KEY: SecretStr | None = None
     API_PREFIX: str = "/api"
     CORS_ORIGINS: list[str] = ["http://localhost:5173"]
+    GOOGLE_SYNC_ENABLED: bool = False
+    GOOGLE_SERVICE_ACCOUNT_FILE: str | None = None
+    GOOGLE_CALENDAR_DEFAULT_TZ: str = "Asia/Ho_Chi_Minh"
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod
