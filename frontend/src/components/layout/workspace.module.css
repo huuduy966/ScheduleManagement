@@ -1,0 +1,236 @@
+.sky {
+  height: 100dvh;
+  overflow: auto;
+  background:
+    radial-gradient(
+      ellipse at 80% 0%,
+      color-mix(in srgb, var(--color-orbit) 9%, transparent),
+      transparent 48%
+    ),
+    var(--bg-app);
+}
+.sky header,
+.sky nav,
+.sky header a,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sky header {
+  padding: 14px max(4vw, 16px);
+  justify-content: space-between;
+  background: var(--bg-calendar);
+  border-bottom: 1px solid var(--border-default);
+}
+.sky a {
+  color: var(--text-accent);
+  text-decoration: none;
+}
+.sky .brand {
+  font: 700 24px Georgia;
+  color: var(--text-primary);
+}
+.brand svg {
+  color: var(--color-orbit);
+}
+.sky nav a {
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  border-radius: 10px;
+  transition: background var(--duration-hover);
+}
+.sky nav a:hover,
+.sky nav a[aria-current] {
+  background: color-mix(in srgb, var(--color-orbit) 10%, transparent);
+  color: var(--text-accent);
+}
+.sky main {
+  width: min(960px, 92%);
+  margin: clamp(20px, 5vh, 60px) auto 70px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sky .guest {
+  max-width: 460px;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 28px;
+  border-radius: 22px;
+  background: linear-gradient(
+    115deg,
+    var(--bg-calendar),
+    color-mix(in srgb, var(--color-orbit) 16%, var(--bg-calendar))
+  );
+  border: 1px solid var(--border-default);
+}
+.hero h1 {
+  font-size: clamp(24px, 4vw, 34px);
+  margin: 8px 0 0;
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.hero small {
+  color: var(--text-accent);
+  letter-spacing: 0.12em;
+  font-size: 10px;
+  font-weight: 600;
+}
+.hero i {
+  position: absolute;
+  z-index: -1;
+  right: 6%;
+  top: 10%;
+  height: 85%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 68% 30%, var(--bg-calendar) 18%, var(--color-orbit) 78%);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--color-orbit) 25%, transparent);
+  animation: arrive var(--duration-orbit) var(--ease-calendar);
+}
+.hero i:before,
+.hero i:after {
+  content: '';
+  position: absolute;
+  inset: 26% -80%;
+  border: 1px solid var(--color-orbit);
+  border-radius: 50%;
+  transform: rotate(-20deg);
+  animation: orbit var(--duration-orbit) var(--ease-calendar);
+}
+.hero i:after {
+  inset: 13% -130%;
+  opacity: 0.45;
+}
+.sky section,
+.sky article,
+.form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.sky section,
+.sky article {
+  border: 1px solid var(--border-default);
+  background: var(--bg-calendar);
+  border-radius: 18px;
+  padding: clamp(16px, 3vw, 26px);
+  box-shadow: 0 4px 14px var(--shadow-color);
+  animation: arrive var(--duration-day-week) var(--ease-calendar) backwards;
+}
+.sky article:nth-child(2n) {
+  animation-delay: 50ms;
+}
+.sky article:nth-child(3n) {
+  animation-delay: 100ms;
+}
+.sky h2,
+.sky p {
+  margin: 0;
+}
+.sky h2 {
+  font-size: 18px;
+}
+.sky p,
+.sky small {
+  color: var(--text-secondary);
+  line-height: 1.65;
+}
+.sky [role='alert'],
+.form [role='alert'] {
+  color: var(--text-accent);
+}
+.cards,
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.actions {
+  flex-wrap: wrap;
+}
+.actions > * {
+  min-width: 0;
+}
+.form textarea {
+  font: inherit;
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-calendar);
+  color: inherit;
+  padding: 12px;
+  border-radius: 10px;
+  resize: vertical;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+.row > * {
+  min-width: 0;
+}
+.row small {
+  color: var(--text-accent);
+  flex-shrink: 0;
+}
+.sky button:disabled svg {
+  animation: spin var(--duration-orbit) linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+}
+@keyframes orbit {
+  from {
+    opacity: 0;
+    transform: rotate(35deg) scale(0.4);
+  }
+}
+@media (max-width: 820px) {
+  .sky header {
+    flex-wrap: wrap;
+  }
+  .sky nav {
+    width: 100%;
+    order: 3;
+    gap: 0;
+    justify-content: space-between;
+  }
+  .sky nav a {
+    flex-direction: column;
+    padding: 6px 3px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .hero {
+    padding: 20px;
+  }
+  .hero i {
+    right: -6%;
+    opacity: 0.5;
+  }
+  .actions button {
+    min-height: 44px;
+  }
+}
