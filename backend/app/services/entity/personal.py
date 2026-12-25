@@ -33,15 +33,29 @@ def delete_event_children(db, event_id):
     db.flush()
 
 
-def list_events(db, user_id, start, end):
+def _overlap_condition(start, end):
     tz = func.coalesce(ScheduleEvent.mui_gio, 'Asia/Ho_Chi_Minh')
     day_start = func.timezone(tz, ScheduleEvent.ngay_bat_dau.cast(DateTime))
     day_end = func.timezone(tz, (ScheduleEvent.ngay_ket_thuc + 1).cast(DateTime))
-    overlap = or_((ScheduleEvent.gio_bat_dau < end) & (ScheduleEvent.gio_ket_thuc > start),
-                  (day_start < end) & (day_end > start))
+    return or_(
+        (ScheduleEvent.gio_bat_dau < end) & (ScheduleEvent.gio_ket_thuc > start),
+        (day_start < end) & (day_end > start),
+    )
+
+
+def list_events(db, user_id, start, end):
+    overlap = _overlap_condition(start, end)
     return db.scalars(select(ScheduleEvent).where(
         ScheduleEvent.ma_nguoi_tao == user_id, ScheduleEvent.ma_nhom.is_(None),
         ScheduleEvent.ngay_xoa.is_(None), overlap).order_by(ScheduleEvent.ma_su_kien)).all()
+
+
+def list_group_events(db, group_id, start, end):
+    overlap = _overlap_condition(start, end)
+    return db.scalars(select(ScheduleEvent).where(
+        ScheduleEvent.ma_nhom == group_id,
+        ScheduleEvent.ngay_xoa.is_(None),
+        overlap).order_by(ScheduleEvent.ma_su_kien)).all()
 
 
 def list_notes(db, user_id, event_id):
@@ -52,3 +66,19 @@ def list_notes(db, user_id, event_id):
     if event_id is not None:
         stmt = stmt.where(WorkNote.ma_su_kien == event_id)
     return db.scalars(stmt.order_by(WorkNote.ma_ghi_chu)).all()
+
+
+def list_group_notes(db, group_id):
+    return db.scalars(
+        select(WorkNote)
+        .where(WorkNote.ma_nhom == group_id)
+        .order_by(WorkNote.ma_ghi_chu)
+    ).all()
+
+
+def list_event_notes(db, event_id):
+    return db.scalars(
+        select(WorkNote)
+        .where(WorkNote.ma_su_kien == event_id)
+        .order_by(WorkNote.ma_ghi_chu)
+    ).all()

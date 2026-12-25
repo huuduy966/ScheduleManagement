@@ -30,7 +30,11 @@ ERRORS = {code: (status, detail) for status, (code, detail) in DEFAULTS.items()}
 ERRORS.update({
     "KHONG_PHAI_TRUONG_NHOM": (403, "Thao tác này chỉ dành cho trưởng nhóm."),
     "EMAIL_DA_TON_TAI": (409, "Email này đã được đăng ký."),
+    "THANH_VIEN_DA_TON_TAI": (409, "Người dùng này đã là thành viên của nhóm."),
+    "KHONG_THE_XOA_TRUONG_NHOM": (409, "Không thể xóa trưởng nhóm khỏi nhóm."),
     "THU_TU_THOI_GIAN_KHONG_HOP_LE": (422, "Kiểm tra lại thời điểm bắt đầu và kết thúc."),
+    "NGUOI_XEM_KHONG_THUOC_NHOM": (422, "Danh sách người xem chứa thành viên không thuộc nhóm."),
+    "KHONG_PHAI_SU_KIEN_NHOM": (422, "Chỉ sự kiện nhóm mới hỗ trợ phân quyền người xem."),
 })
 
 
