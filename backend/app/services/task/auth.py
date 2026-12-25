@@ -34,7 +34,7 @@ def register_user(db: Session, request: RegisterRequest) -> User:
         if getattr(exc.orig, "sqlstate", None) == "23505" and getattr(
             getattr(exc.orig, "diag", None), "constraint_name", None
         ) == "Users_Email_key":
-            raise AppError(409) from None
+            raise AppError("EMAIL_DA_TON_TAI") from None
         raise
     db.refresh(user)
     return user
