@@ -4,5 +4,6 @@ export type UserDto = {
   email: string
   daLienKetGoogle: boolean
   emailGoogle: string | null
+  ngayTao?: string
 }
 export type UpdateProfileRequest = { hoTen: string; matKhauCu?: string; matKhauMoi?: string }

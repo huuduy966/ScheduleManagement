@@ -4,34 +4,42 @@ import type {
   EventDto,
   DateRange,
   ProblemDetails,
+  ViewerRequest,
 } from '../types/event'
+import {
+  ERROR_CODES,
+  STATUS_DEFAULTS,
+  buildUrl,
+  resolveBaseUrl,
+  type HttpClient,
+  type HttpErrorStatus,
+} from './http'
+
 export type EventService = {
-  list: (range: DateRange) => Promise<EventDto[]>
+  list: (range: DateRange, maNhom?: number) => Promise<EventDto[]>
   get: (id: number) => Promise<EventDto>
   create: (data: CreateEventRequest) => Promise<EventDto>
   update: (id: number, data: UpdateEventRequest) => Promise<EventDto>
   remove: (id: number) => Promise<void>
 }
-export function eventsUrl(range?: DateRange, id?: number) {
-  const base = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-  const path = base + '/events'
-  if (range) return path + '?' + new URLSearchParams({ from: range.from, to: range.to })
-  return id === undefined ? path : path + '/' + id
+export type EventApi = EventService & {
+  setViewers: (id: number, data: ViewerRequest) => Promise<EventDto>
 }
-const errors = {
-  400: ['DU_LIEU_KHONG_HOP_LE', 'Kiểm tra lại định dạng và các trường bắt buộc.'],
-  401: ['CHUA_XAC_THUC', 'Phiên đã hết hạn. Vui lòng đăng nhập lại.'],
-  403: ['KHONG_DU_QUYEN', 'Bạn không có quyền truy cập sự kiện này.'],
-  404: ['KHONG_TIM_THAY', 'Sự kiện không còn tồn tại.'],
-  422: ['THU_TU_THOI_GIAN_KHONG_HOP_LE', 'Kiểm tra lại thời điểm kết thúc.'],
-} as const
+
+export function eventsUrl(range?: DateRange, id?: number, maNhom?: number) {
+  const base = resolveBaseUrl()
+  if (range) return buildUrl(base, '/events', { from: range.from, to: range.to, maNhom })
+  return buildUrl(base, id === undefined ? '/events' : '/events/' + id)
+}
+
 export function problem(
-  status: keyof typeof errors,
-  detail: string = errors[status][1],
+  status: HttpErrorStatus,
+  detail: string = STATUS_DEFAULTS[status][1],
   field?: string,
 ): ProblemDetails & { field?: string } {
-  return { status, title: errors[status][1], maLoi: errors[status][0], detail, field }
+  return { status, title: STATUS_DEFAULTS[status][1], maLoi: STATUS_DEFAULTS[status][0], detail, field }
 }
+
 export function isProblem(error: unknown): error is ProblemDetails & { field?: string } {
   return (
     !!error &&
@@ -41,6 +49,25 @@ export function isProblem(error: unknown): error is ProblemDetails & { field?: s
     'detail' in error
   )
 }
+
 export function message(error: ProblemDetails) {
-  return Object.values(errors).find(([code]) => code === error.maLoi)?.[1] ?? error.detail
+  const known = ERROR_CODES[error.maLoi as keyof typeof ERROR_CODES]
+  if (known) return known
+  if (error.detail) return error.detail
+  return STATUS_DEFAULTS[error.status as HttpErrorStatus]?.[1] ?? `Lỗi HTTP ${error.status}.`
+}
+
+export function createEventApi(http: HttpClient): EventApi {
+  return {
+    list: (range, maNhom) =>
+      http.request<EventDto[]>('/events', {
+        query: { from: range.from, to: range.to, maNhom },
+      }),
+    get: (id) => http.request<EventDto>(`/events/${id}`),
+    create: (data) => http.request<EventDto>('/events', { method: 'POST', body: data }),
+    update: (id, data) => http.request<EventDto>(`/events/${id}`, { method: 'PUT', body: data }),
+    remove: (id) => http.request<void>(`/events/${id}`, { method: 'DELETE' }),
+    setViewers: (id, data) =>
+      http.request<EventDto>(`/events/${id}/viewers`, { method: 'PUT', body: data }),
+  }
 }
