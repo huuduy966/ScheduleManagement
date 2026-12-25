@@ -16,7 +16,7 @@ Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm 
 
 Giao diện hỗ trợ **hai chế độ dữ liệu**:
 - **Dữ liệu mẫu (`VITE_DATA_SOURCE=mock`, mặc định):** chạy ngay không cần backend, dữ liệu nằm trong bộ nhớ (**tải lại trang sẽ đặt lại dữ liệu**). Không dùng mật khẩu thật.
-- **FastAPI thật (`VITE_DATA_SOURCE=api`):** nối đầy đủ **27/27 thao tác** backend (tài khoản, lịch/ghi chú cá nhân & nhóm, ACL và đồng bộ Google Calendar).
+- Chế độ **FastAPI** (`VITE_DATA_SOURCE=api`) có lớp dịch vụ cho 27 thao tác. Bộ thử tích hợp dùng FastAPI và PostgreSQL riêng. Bước cấp quyền Google và kết quả đồng bộ thành công còn dùng mô phỏng, cần tài khoản và lịch thử được phép để xác nhận với Google thật.
 
 ## Chạy với FastAPI thật (FE-7)
 
@@ -29,8 +29,10 @@ VITE_API_BASE_URL=http://127.0.0.1:8000/api
 
 Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ (tải lại toàn trang sẽ cần đăng nhập lại).
 
-- **Liên kết Google Calendar:** Vào `/profile` hoặc `/sync` rồi bấm **Liên kết Google**. Nếu backend cấu hình `GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/api/auth/google/callback`, trình duyệt mở tab xác thực mới để giữ phiên đăng nhập trên tab Astral — xong thì bấm **Kiểm tra lại trạng thái**. Nếu dùng redirect về `/sync`, frontend tự đổi mã qua `POST /api/auth/google/link` đúng 1 lần. Xem hướng dẫn Google Cloud Console và `.env` ở `README.md` gốc của repo.
-- Chạy bộ kiểm thử tích hợp live (khi backend đang chạy ở cổng `8000` với CORS cho `http://localhost:5175`):
+- **Google Calendar** mở tab xác thực riêng từ `/profile` hoặc `/sync`. Giữ tab Astral ở nguyên trang đó. Khi backend nhận callback tại `/api/auth/google/callback`, quay về bấm **Kiểm tra lại trạng thái**. Khi web nhận callback tại `/sync` hoặc `/profile` cùng origin, tab phụ chuyển kết quả qua BroadcastChannel. Tab gốc kiểm tra state, gửi mã một lần cho backend rồi đọc lại hồ sơ. Nếu trình duyệt chặn tab mới, cho phép mở tab và thử lại.
+- **Khi chưa rõ kết quả tạo nhóm hay ghi chú**, dùng **Kiểm tra lại** để đọc lại dữ liệu. Nếu máy chủ đã xác nhận lưu nhóm nhưng tải danh sách lỗi, ứng dụng chỉ thử lại thao tác đọc. Đối chiếu theo ID mới và nội dung là biện pháp phía giao diện. Hai người tạo cùng nội dung đồng thời vẫn cần cơ chế định danh yêu cầu ở máy chủ để phân biệt tuyệt đối.
+- **Ghi chú** tra cứu sự kiện cá nhân ngoài khoảng 180 ngày theo ID. Có thể chọn tháng cụ thể cho sự kiện nhóm. API-09 hiện cần một lần đọc cho mỗi sự kiện nhóm. `src/features/notes/loadNotes.ts` giới hạn bốn yêu cầu song song và ngừng xếp đợt mới khi đổi kỳ. Khi lưu thành công, dùng DTO vừa nhận để cập nhật danh sách.
+- **Kiểm thử tích hợp có ghi dữ liệu**. Dùng PostgreSQL thử riêng với tên kết thúc bằng `_acceptance`, FastAPI ở cổng `8000` hoặc đặt `VITE_API_BASE_URL` trỏ đến backend thử có hậu tố `/api`. Cấu hình CORS cho `http://localhost:5175`. Bộ thử tạo tài khoản cùng lịch mẫu, nên dùng DB tạm có thể hủy sau khi chạy.
 
 ```powershell
 npm run e2e:live

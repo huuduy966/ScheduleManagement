@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { uncertain, useSaveCheck } from '../useSaveCheck'
 import { Dialog } from '../../components/ui/Feedback'
 import { Button, Select } from '../../components/ui/Controls'
 import { css } from '../../components/layout/Workspace'
@@ -10,17 +11,18 @@ import { useSession } from '../auth/SessionProvider'
 export default function NoteEditor({
   note,
   events,
+  existing,
   close,
   done,
 }: {
   note?: NoteDto
   events: EventDto[]
   close: () => void
-  done: () => void
+  existing: NoteDto[]
+  done: (saved: NoteDto) => void
 }) {
-  const { client, groups } = useSession()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { client, groups, id } = useSession()
+  const { error, setError, busy, setBusy, check, recheck } = useSaveCheck()
   const [text, setText] = useState(note?.noiDung ?? '')
 
   return (
@@ -30,19 +32,37 @@ export default function NoteEditor({
         onSubmit={async (e) => {
           e.preventDefault()
           if (busy) return
+          if (recheck) return recheck()
           const data = new FormData(e.currentTarget)
+          const maSuKien = Number(data.get('event')) || null
+          const maNhom = Number(data.get('team')) || null
           setBusy(true)
           setError('')
           try {
-            if (note) await client.notes.update(note.maGhiChu, { noiDung: text })
-            else
-              await client.notes.create({
-                noiDung: text,
-                maSuKien: Number(data.get('event')) || null,
-                maNhom: Number(data.get('team')) || null,
-              })
-            done()
+            const saved = note
+              ? await client.notes.update(note.maGhiChu, { noiDung: text })
+              : await client.notes.create({ noiDung: text, maSuKien, maNhom })
+            done(saved)
           } catch (err) {
+            if (!note && client.mode === 'api' && uncertain(err)) {
+              await check(async () => {
+                const rows = await client.notes.list({
+                  maSuKien: maSuKien ?? undefined,
+                  maNhom: maNhom ?? undefined,
+                })
+                const match = rows.find(
+                  (n) =>
+                    n.maNguoiViet === id &&
+                    n.maSuKien === maSuKien &&
+                    n.maNhom === maNhom &&
+                    n.noiDung === text.trim() &&
+                    !existing.some((old) => old.maGhiChu === n.maGhiChu),
+                )
+                if (match) done(match)
+                return !!match
+              })
+              return
+            }
             setError(
               isProblem(err)
                 ? message(err)
@@ -59,6 +79,7 @@ export default function NoteEditor({
           <label htmlFor="note-body">Nội dung</label>
           <textarea
             id="note-body"
+            disabled={busy || !!recheck}
             data-initial
             rows={5}
             value={text}
@@ -69,15 +90,22 @@ export default function NoteEditor({
         {!note && (
           <>
             <small>Để trống cả hai để ghi riêng, hoặc chọn một nơi gắn.</small>
-            <Select label="Sự kiện" name="event">
+            <Select disabled={busy || !!recheck} label="Sự kiện" name="event">
               <option value="">Không gắn</option>
-              {events.map((e) => (
-                <option key={e.maSuKien} value={e.maSuKien}>
-                  {e.tieuDe}
-                </option>
-              ))}
+              {events
+                .filter(
+                  (e) =>
+                    client.mode === 'mock' ||
+                    e.maNhom == null ||
+                    groups.some((g) => g.maNhom === e.maNhom && g.laTruongNhom),
+                )
+                .map((e) => (
+                  <option key={e.maSuKien} value={e.maSuKien}>
+                    {e.tieuDe}
+                  </option>
+                ))}
             </Select>
-            <Select label="Nhóm" name="team">
+            <Select disabled={busy || !!recheck} label="Nhóm" name="team">
               <option value="">Không gắn</option>
               {groups
                 .filter((g) => g.laTruongNhom)
@@ -95,7 +123,7 @@ export default function NoteEditor({
             Hủy
           </Button>
           <Button primary type="submit" loading={busy}>
-            Lưu ghi chú
+            {recheck ? 'Kiểm tra lại' : 'Lưu ghi chú'}
           </Button>
         </div>
       </form>

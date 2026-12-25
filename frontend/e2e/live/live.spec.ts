@@ -603,39 +603,76 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
     linkGetRes.status() === 200 ? 'Live: Trả URL OAuth' : 'Live: Chưa cấu hình Google OAuth (500)',
   )
 
-  // Mô phỏng Google có kiểm soát: dùng pushState/popstate giữ phiên JWT trong bộ nhớ
-  // (vì FE-7a lưu token in-memory, không lưu localStorage; ghi rõ lưu ý này ở phiếu FE-7).
-  await page.evaluate(() => {
-    window.history.pushState({}, '', '/sync?error=access_denied')
-    window.dispatchEvent(new PopStateEvent('popstate'))
-  })
-  await expect(page.getByText('Bạn đã từ chối cấp quyền', { exact: false })).toBeVisible()
-
+  // Điều hướng tab thật qua trang cấp quyền giả lập nội bộ. Không gọi Google.
+  expect([200, 500]).toContain(linkGetRes.status())
   let linkPostCalls = 0
+  let redirect = ORIGIN + '/sync'
+  let expectedState = ''
+  await page
+    .context()
+    .route(ORIGIN + '/consent-test**', (route) =>
+      route.fulfill({ contentType: 'text/html', body: 'Consent test' }),
+    )
   await page.route('**/api/auth/google/link', async (route) => {
-    if (route.request().method() === 'POST') {
-      linkPostCalls++
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          maND: u1.maND,
-          email: u1.email,
-          hoTen: 'Minh Khánh Updated',
-          daLienKetGoogle: true,
-          emailGoogle: u1.email,
-        }),
+    if (route.request().method() === 'GET') {
+      const params = new URLSearchParams({ state: expectedState, redirect_uri: redirect })
+      return route.fulfill({
+        json: { url: ORIGIN + '/consent-test?' + params, state: expectedState },
       })
-      return
     }
-    await route.continue()
+    linkPostCalls++
+    expect(route.request().postDataJSON()).toEqual({
+      authorizationCode: 'ctrl-code',
+      state: 'success',
+      redirectUri: ORIGIN + '/sync',
+    })
+    await route.fulfill({
+      json: {
+        maND: u1.maND,
+        email: u1.email,
+        hoTen: 'Minh Khánh Updated',
+        daLienKetGoogle: true,
+        emailGoogle: u1.email,
+      },
+    })
   })
-  await page.evaluate(() => {
-    window.history.pushState({}, '', '/sync?code=ctrl-code&state=ctrl-state-1')
-    window.dispatchEvent(new PopStateEvent('popstate'))
-  })
+  async function consent(state: string) {
+    expectedState = state
+    const popup = page.context().waitForEvent('page')
+    await page.getByRole('button', { name: 'Liên kết Google' }).click()
+    const tab = await popup
+    await tab.waitForURL('**/consent-test**')
+    return tab
+  }
+  const denied = await consent('denied')
+  await denied.goto(ORIGIN + '/sync?error=access_denied&state=denied')
+  await expect(page.getByText('Bạn đã từ chối cấp quyền', { exact: false })).toBeVisible()
+  await denied.close()
+  const tab = await consent('success')
+  async function callback(state: string) {
+    await tab.goto(ORIGIN + '/sync?code=ctrl-code&state=' + state)
+    await expect(tab).toHaveURL(ORIGIN + '/sync')
+    await expect(tab.getByRole('status')).toContainText('Quay lại tab Astral')
+  }
+  await callback('wrong')
+  expect(linkPostCalls).toBe(0)
+  await callback('success')
   await expect.poll(() => linkPostCalls).toBe(1)
-  record('API-04', 'POST', '/api/auth/google/link', 200, 'Mô phỏng có kiểm soát: đổi mã đúng 1 lần')
+  await callback('success')
+  await tab.close()
+  redirect = API + '/auth/google/callback'
+  const direct = await consent('backend')
+  await direct.close()
+  await page.getByRole('button', { name: 'Kiểm tra lại trạng thái' }).click()
+  await expect(page.getByText(/Chưa thấy trạng thái liên kết/)).toBeVisible()
+  expect(linkPostCalls).toBe(1)
+  record(
+    'API-04',
+    'POST',
+    '/api/auth/google/link',
+    200,
+    'Mô phỏng hai tab, từ chối, sai state, callback lặp và backend tự đổi mã. Chỉ một POST.',
+  )
 
   await page.route('**/api/sync/google', async (route) => {
     await route.fulfill({

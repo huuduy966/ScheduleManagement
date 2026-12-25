@@ -7,10 +7,18 @@ import ProfilePage from './pages/ProfilePage'
 import NotesPage from './pages/NotesPage'
 import GroupsPage from './pages/GroupsPage'
 import SyncPage from './pages/SyncPage'
+import GoogleCallback from './features/sync/GoogleCallback'
 
 export default function AppRoutes() {
-  const { id, permissions, invalidSource } = useSession()
+  const { id, permissions, invalidSource, mode } = useSession()
   const { pathname, search } = useLocation()
+  const params = new URLSearchParams(search)
+  if (
+    mode === 'api' &&
+    (pathname === '/sync' || pathname === '/profile') &&
+    (params.has('code') || params.has('error'))
+  )
+    return <GoogleCallback search={search} />
   if (invalidSource)
     return (
       <p role="alert">

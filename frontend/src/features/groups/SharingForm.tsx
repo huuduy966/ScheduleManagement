@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { uncertain, useSaveCheck } from '../useSaveCheck'
 import { Button, Checkbox, Input } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { css } from '../../components/layout/Workspace'
@@ -15,10 +16,9 @@ export default function SharingForm({
   close: () => void
   saved?: (notice: string) => void
 }) {
-  const { client, refreshGroups } = useSession()
+  const { client, refreshGroups, groups } = useSession()
   const [open, setOpen] = useState(group?.moLichChung ?? false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, busy, setBusy, check, recheck } = useSaveCheck()
   return (
     <Dialog label={group ? 'Đổi tên' : 'Tạo nhóm'} onClose={() => !busy && close()}>
       <form
@@ -26,16 +26,40 @@ export default function SharingForm({
         onSubmit={async (e) => {
           e.preventDefault()
           if (busy) return
+          if (recheck) return recheck()
           const tenNhom = String(new FormData(e.currentTarget).get('name') ?? '')
           setBusy(true)
           setError('')
+          let written = false
+          function finish() {
+            saved?.(group ? 'Đã cập nhật nhóm.' : 'Đã tạo nhóm.')
+            close()
+          }
+          async function reconcile() {
+            const rows = await refreshGroups()
+            const found =
+              written ||
+              rows.some(
+                (g) =>
+                  g.laTruongNhom &&
+                  g.tenNhom === tenNhom.trim() &&
+                  g.moLichChung === open &&
+                  !groups.some((old) => old.maNhom === g.maNhom),
+              )
+            if (found) finish()
+            return found
+          }
           try {
             if (group) await client.groups.update(group.maNhom, { tenNhom, moLichChung: open })
             else await client.groups.create({ tenNhom, moLichChung: open })
+            written = true
             await refreshGroups()
-            saved?.(group ? 'Đã cập nhật nhóm.' : 'Đã tạo nhóm.')
-            close()
+            finish()
           } catch (err) {
+            if (written || (!group && client.mode === 'api' && uncertain(err))) {
+              await check(reconcile)
+              return
+            }
             setError(
               isProblem(err)
                 ? message(err)
@@ -48,11 +72,22 @@ export default function SharingForm({
           }
         }}
       >
-        <Input data-initial label="Tên nhóm" name="name" defaultValue={group?.tenNhom} />
-        <Checkbox label="Mở lịch chung" checked={open} onChange={() => setOpen(!open)} />
+        <Input
+          disabled={busy || !!recheck}
+          data-initial
+          label="Tên nhóm"
+          name="name"
+          defaultValue={group?.tenNhom}
+        />
+        <Checkbox
+          disabled={busy || !!recheck}
+          label="Mở lịch chung"
+          checked={open}
+          onChange={() => setOpen(!open)}
+        />
         {error && <p role="alert">{error}</p>}
         <Button primary type="submit" loading={busy}>
-          Lưu nhóm
+          {recheck ? 'Kiểm tra lại' : 'Lưu nhóm'}
         </Button>
       </form>
     </Dialog>
