@@ -2,7 +2,7 @@
 
 Bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Nhóm mình làm lịch cá nhân, lịch nhóm, ghi chú công việc và đồng bộ với Google Calendar.
 
-Backend đã có 17 thao tác cho tài khoản, liên kết Google, lịch cá nhân và ghi chú. **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. Mở [Swagger](http://127.0.0.1:8000/docs) để thử các API.
+Backend đã có đủ **27/27 thao tác** (16 đường dẫn) cho tài khoản, liên kết Google, lịch/ghi chú cá nhân, quản lý nhóm, phân quyền Selective ACL và đồng bộ hai chiều với Google Calendar (`POST /api/sync/google`). **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. Mở [Swagger](http://127.0.0.1:8000/docs) để thử các API.
 
 ### Nếu đã cài bản trước
 
@@ -203,7 +203,7 @@ Các chỗ đang gọi `AppError(403)` vẫn chạy và trả mã chung `KHONG_D
 | 401 | Thiếu token hoặc token không hợp lệ | `CHUA_XAC_THUC` |
 | 403 | Thiếu quyền chung hoặc cần quyền trưởng nhóm | `KHONG_DU_QUYEN`, `KHONG_PHAI_TRUONG_NHOM` |
 | 404 | Không tìm thấy hoặc sự kiện đã xóa mềm | `KHONG_TIM_THAY` |
-| 409 | Xung đột dữ liệu hoặc trạng thái | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI`, `THANH_VIEN_DA_TON_TAI`, `KHONG_THE_XOA_TRUONG_NHOM` |
+| 409 | Xung đột dữ liệu hoặc trạng thái | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI`, `CHUA_LIEN_KET_GOOGLE`, `THANH_VIEN_DA_TON_TAI`, `KHONG_THE_XOA_TRUONG_NHOM` |
 | 422 | Sai nghiệp vụ, ví dụ kết thúc trước khi bắt đầu | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE`, `NGUOI_XEM_KHONG_THUOC_NHOM`, `KHONG_PHAI_SU_KIEN_NHOM` |
 | 500 | Lỗi xử lý ngoài dự kiến | `LOI_HE_THONG` |
 | 502 | Google không phản hồi khi đồng bộ | `LOI_GOOGLE` |

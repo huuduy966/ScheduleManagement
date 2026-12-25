@@ -1,12 +1,14 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
+
+from pydantic import Field
 
 from app.schemas.base import Schema
 
 
 class SyncRequest(Schema):
     huong_dong_bo: Literal["HaiChieu", "DayLen", "KeoVe"] = "HaiChieu"
-    ma_nhom: int | None = None  # bỏ trống là đồng bộ lịch cá nhân
+    ma_nhom: Annotated[int, Field(gt=0)] | None = None  # bỏ trống là đồng bộ lịch cá nhân
 
 
 class SyncResultDto(Schema):
