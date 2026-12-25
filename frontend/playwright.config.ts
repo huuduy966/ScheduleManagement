@@ -4,6 +4,7 @@ const preview = process.env.TEST_BUILD === '1'
 const baseURL = preview ? 'http://localhost:4173' : 'http://localhost:5174'
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: '**/live/**',
   workers: 1,
   timeout: 60000,
   expect: { timeout: 15000 },

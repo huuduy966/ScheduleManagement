@@ -9,7 +9,8 @@
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:live": "playwright test --config=playwright.live.config.ts"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "^5.2.0",

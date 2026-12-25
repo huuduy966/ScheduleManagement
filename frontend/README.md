@@ -16,6 +16,21 @@ Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm 
 
 Bản FE-6 dùng dữ liệu mẫu trong bộ nhớ. **Tải lại trang sẽ đặt lại dữ liệu.** Không dùng mật khẩu thật. Chưa kết nối FastAPI hoặc Google.
 
+## Chạy với FastAPI thật (FE-7)
+
+Khi backend (`backend/`) đang chạy ở `http://127.0.0.1:8000` (có `JWT_SECRET_KEY` và PostgreSQL), tạo `frontend/.env.local` (không commit vào Git):
+
+```env
+VITE_DATA_SOURCE=api
+VITE_API_BASE_URL=http://127.0.0.1:8000/api
+```
+
+Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ (tải lại toàn trang sẽ cần đăng nhập lại). Chạy bộ kiểm thử tích hợp live:
+
+```powershell
+npm run e2e:live
+```
+
 ## Thử các trang FE-6
 
 - Lần đầu mở lịch dùng tài khoản 101. Bấm tên ở cuối thanh bên để mở hồ sơ. Sau khi đăng xuất, mở lại một trang như `/notes`, đăng nhập bằng `101@example.test` và `Astral123` để trở về trang đó. Dùng 102, 103 hoặc 104 thay cho 101 để thử các vai trò khác. Tài khoản đăng ký chỉ tồn tại trong lần mở trang này.

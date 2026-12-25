@@ -1,27 +1,136 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router'
+import { addDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { Button, Select } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { Confirm, css } from '../../components/layout/Workspace'
+import { isProblem, message } from '../../services/eventService'
+import type { EventDto } from '../../types/event'
+import type { SyncResultDto } from '../../types/sync'
 import { useSession } from '../auth/SessionProvider'
 import { labels } from './labels'
+
+const OAUTH_STORAGE_KEY = 'astral.googleOAuth'
+const OAUTH_DONE_PREFIX = 'astral.googleOAuth.done.'
+
 export function GoogleLink() {
-  const { sync, user, refresh } = useSession()
+  const { client, mode, user, refresh, refreshProfile } = useSession()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  function link(on: boolean) {
-    sync.link(user, on)
+  const handledRef = useRef<string | null>(null)
+
+  // Xử lý callback OAuth (?code=...&state=... hoặc ?error=...) ở chế độ api — chỉ đổi mã đúng 1 lần.
+  useEffect(() => {
+    if (mode !== 'api') return
+    const params = new URLSearchParams(location.search)
+    const oauthError = params.get('error')
+    const code = params.get('code')
+    const state = params.get('state')
+
+    if (oauthError) {
+      setError('Bạn đã từ chối cấp quyền. Có thể liên kết lại sau.')
+      navigate(location.pathname, { replace: true })
+      return
+    }
+    if (!code || !state) return
+    if (handledRef.current === state || sessionStorage.getItem(OAUTH_DONE_PREFIX + state)) {
+      navigate(location.pathname, { replace: true })
+      return
+    }
+    handledRef.current = state
+    sessionStorage.setItem(OAUTH_DONE_PREFIX + state, '1')
+
+    let redirectUri = window.location.origin + location.pathname
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(OAUTH_STORAGE_KEY) || 'null') as {
+        state?: string
+        redirectUri?: string
+      } | null
+      if (saved?.redirectUri) redirectUri = saved.redirectUri
+    } catch {
+      /* Dùng origin + pathname hiện tại. */
+    }
+    sessionStorage.removeItem(OAUTH_STORAGE_KEY)
+    navigate(location.pathname, { replace: true })
+
+    setBusy(true)
+    setError('')
+    client.sync
+      .linkGoogle({ authorizationCode: code, redirectUri, state })
+      .then(() => refreshProfile())
+      .catch((err) => {
+        setError(
+          isProblem(err)
+            ? message(err)
+            : err instanceof Error
+              ? err.message
+              : 'Không thể liên kết tài khoản Google.',
+        )
+      })
+      .finally(() => setBusy(false))
+  }, [mode, location.search, location.pathname, navigate, client, refreshProfile])
+
+  if (!user) return null
+
+  async function mockLink(on: boolean) {
+    if (on) await client.sync.linkGoogle({ authorizationCode: 'mock', redirectUri: '', state: '' })
+    else await client.sync.unlinkGoogle()
     refresh()
     setOpen(false)
   }
+
+  async function startLiveLink() {
+    setBusy(true)
+    setError('')
+    try {
+      const data = await client.sync.getGoogleUrl()
+      const redirectUri = new URL(data.url).searchParams.get('redirect_uri') || window.location.origin + location.pathname
+      sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state: data.state, redirectUri }))
+      window.location.assign(data.url)
+    } catch (err) {
+      setError(
+        isProblem(err)
+          ? message(err)
+          : err instanceof Error
+            ? err.message
+            : 'Chưa thể tạo đường dẫn liên kết Google.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unlinkLive() {
+    setBusy(true)
+    setError('')
+    try {
+      await client.sync.unlinkGoogle()
+      await refreshProfile()
+      setOpen(false)
+    } catch (err) {
+      setError(isProblem(err) ? message(err) : 'Không thể hủy liên kết Google.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <>
       <h2>Google Calendar</h2>
       <p>{user.emailGoogle ?? 'Chưa liên kết tài khoản Google.'}</p>
       <Button
+        loading={busy}
         onClick={() => {
-          setOpen(true)
           setError('')
+          if (mode === 'api' && !user.daLienKetGoogle) {
+            void startLiveLink()
+            return
+          }
+          setOpen(true)
         }}
       >
         {user.daLienKetGoogle ? 'Hủy liên kết' : 'Liên kết Google'}
@@ -32,7 +141,7 @@ export function GoogleLink() {
           <Confirm
             title="Hủy liên kết Google?"
             label="Xác nhận"
-            accept={() => link(false)}
+            accept={() => (mode === 'api' ? void unlinkLive() : void mockLink(false))}
             close={() => setOpen(false)}
           />
         ) : (
@@ -47,7 +156,7 @@ export function GoogleLink() {
               >
                 Từ chối
               </Button>
-              <Button primary onClick={() => link(true)}>
+              <Button primary onClick={() => void mockLink(true)}>
                 Cho phép
               </Button>
             </div>
@@ -56,26 +165,85 @@ export function GoogleLink() {
     </>
   )
 }
+
 export default function SyncPanel() {
-  const { db, id, user, sync, refresh } = useSession()
+  const { client, mode, id, user, groups, refresh } = useSession()
   const [group, setGroup] = useState<number | null>(null)
+  const [rows, setRows] = useState<EventDto[]>([])
+  const [liveResults, setLiveResults] = useState<Map<number | null, SyncResultDto>>(new Map())
+  const [loadingRows, setLoadingRows] = useState(mode === 'api')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const rows = db.syncRows(id, group)
-  const last = sync.last(user, group)
+
+  const loadRows = useCallback(async () => {
+    if (mode !== 'api') return
+    setLoadingRows(true)
+    try {
+      const now = new Date()
+      const range = {
+        from: addDays(now, -30).toISOString(),
+        to: addDays(now, 60).toISOString(),
+      }
+      const data = await client.events.list(range, group ?? undefined)
+      setRows(data)
+    } catch (err) {
+      setRows([])
+      setError(
+        isProblem(err)
+          ? message(err)
+          : err instanceof Error
+            ? err.message
+            : 'Không thể tải trạng thái sự kiện.',
+      )
+    } finally {
+      setLoadingRows(false)
+    }
+  }, [client, mode, group])
+
+  useEffect(() => {
+    void loadRows()
+  }, [loadRows])
+
+  if (!user) return null
+
+  const displayRows =
+    mode === 'mock' ? (client.mockDb?.syncRows(id, group) ?? []) : rows
+  const last =
+    mode === 'mock'
+      ? client.mockSync?.last(user, group)
+      : liveResults.get(group)
+
   async function run() {
+    if (busy) return
     setBusy(true)
     setError('')
     try {
-      await new Promise((resolve) => setTimeout(resolve, 650))
-      sync.run(user, group)
-      refresh()
+      if (mode === 'mock') {
+        await new Promise((resolve) => setTimeout(resolve, 650))
+        await client.sync.sync({ huongDongBo: 'HaiChieu', maNhom: group })
+        refresh()
+      } else {
+        const result = await client.sync.sync({ huongDongBo: 'HaiChieu', maNhom: group })
+        setLiveResults((prev) => {
+          const next = new Map(prev)
+          next.set(group, result)
+          return next
+        })
+        await loadRows()
+      }
     } catch (err) {
-      setError((err as Error).message)
+      setError(
+        isProblem(err)
+          ? message(err)
+          : err instanceof Error
+            ? err.message
+            : 'Không thể đồng bộ Google Calendar.',
+      )
     } finally {
       setBusy(false)
     }
   }
+
   return (
     <div className={css.columns}>
       <section>
@@ -84,11 +252,13 @@ export default function SyncPanel() {
           label="Lịch đồng bộ"
           disabled={busy}
           value={group ?? ''}
-          onChange={(e) => setGroup(Number(e.target.value) || null)}
+          onChange={(e) => {
+            setError('')
+            setGroup(Number(e.target.value) || null)
+          }}
         >
           <option value="">Cá nhân</option>
-          {db.teams
-            .list(id)
+          {groups
             .filter((g) => g.laTruongNhom)
             .map((g) => (
               <option key={g.maNhom} value={g.maNhom}>
@@ -96,8 +266,8 @@ export default function SyncPanel() {
               </option>
             ))}
         </Select>
-        {user.daLienKetGoogle && (
-          <Button primary disabled={busy} onClick={run}>
+        {(user.daLienKetGoogle || mode === 'api') && (
+          <Button primary disabled={busy} onClick={() => void run()}>
             <RefreshCw size={16} />
             {busy
               ? 'Đang đồng bộ…'
@@ -134,15 +304,17 @@ export default function SyncPanel() {
       </section>
       <section>
         <h2>Trạng thái sự kiện</h2>
-        {!rows.length && <p>Lịch này chưa có sự kiện.</p>}
-        {rows.map((e) => (
-          <div key={e.maSuKien} className={css.row}>
-            <span>{e.tieuDe}</span>
-            <small>
-              {labels[busy && e.trangThaiDongBo !== 'DaDongBo' ? 'ChoDongBo' : e.trangThaiDongBo]}
-            </small>
-          </div>
-        ))}
+        {loadingRows && <p role="status">Đang tải…</p>}
+        {!loadingRows && !displayRows.length && <p>Lịch này chưa có sự kiện.</p>}
+        {!loadingRows &&
+          displayRows.map((e) => (
+            <div key={e.maSuKien} className={css.row}>
+              <span>{e.tieuDe}</span>
+              <small>
+                {labels[busy && e.trangThaiDongBo !== 'DaDongBo' ? 'ChoDongBo' : e.trangThaiDongBo]}
+              </small>
+            </div>
+          ))}
       </section>
     </div>
   )
