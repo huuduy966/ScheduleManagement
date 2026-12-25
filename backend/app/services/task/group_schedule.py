@@ -17,7 +17,8 @@ from app.schemas.note import CreateNoteRequest, UpdateNoteRequest
 from app.services.entity import event_viewers as viewer_entity
 from app.services.entity import group_members as member_entity
 from app.services.entity import personal as event_entity
-from app.services.task.groups import commit, require_group, require_leader
+from app.services.task import personal as personal_task
+from app.services.task.groups import require_group, require_leader
 from app.services.utility.date_time import check_time_order
 from app.services.utility.errors import AppError
 
@@ -118,7 +119,7 @@ def create_group_event(
         event_entity.add(db, event)
         if viewer_ids:
             viewer_entity.replace_viewers(db, event.ma_su_kien, group.ma_nhom, viewer_ids)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -163,7 +164,7 @@ def update_group_event(
             viewer_entity.delete_by_event(db, event.ma_su_kien)
         elif new_viewers is not None:
             viewer_entity.replace_viewers(db, event.ma_su_kien, group.ma_nhom, new_viewers)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -178,7 +179,7 @@ def delete_group_event(db: Session, user_id: int, event: ScheduleEvent) -> None:
     _mark_pending(db, user_id, event)
     try:
         event_entity.delete_event_children(db, event.ma_su_kien)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -204,7 +205,7 @@ def set_event_viewers(
             final_viewers = _validate_viewers(db, event.ma_nhom, request.danh_sach_ma_nd)
             event.che_do_xem = CheDoXem.GioiHan
             viewer_entity.replace_viewers(db, event.ma_su_kien, event.ma_nhom, final_viewers)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -236,7 +237,7 @@ def create_group_note(
         raise AppError(400)
     try:
         event_entity.add(db, note)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -264,7 +265,7 @@ def update_group_note(
     require_leader(db, user_id, group_id)
     try:
         note.noi_dung = request.noi_dung
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -276,7 +277,94 @@ def delete_group_note(db: Session, user_id: int, note: WorkNote, group_id: int) 
     require_leader(db, user_id, group_id)
     try:
         event_entity.remove(db, note)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
+
+
+def _active_event_or_404(db: Session, event_id: int) -> ScheduleEvent:
+    event = event_entity.get_event(db, event_id)
+    if event is None or event.ngay_xoa is not None:
+        raise AppError(404)
+    return event
+
+
+def _note_or_404(db: Session, note_id: int) -> WorkNote:
+    note = event_entity.get_note(db, note_id)
+    if note is None:
+        raise AppError(404)
+    return note
+
+
+def dispatch_get_event(db: Session, user_id: int, event_id: int):
+    event = _active_event_or_404(db, event_id)
+    if event.ma_nhom is not None:
+        return get_group_event(db, user_id, event)
+    return personal_task.event_for_user(db, user_id, event_id)
+
+
+def dispatch_update_event(db: Session, user_id: int, event_id: int, request: UpdateEventRequest):
+    event = _active_event_or_404(db, event_id)
+    if event.ma_nhom is not None:
+        return update_group_event(db, user_id, event, request)
+    return personal_task.update_event(db, user_id, event_id, request)
+
+
+def dispatch_delete_event(db: Session, user_id: int, event_id: int) -> None:
+    event = _active_event_or_404(db, event_id)
+    if event.ma_nhom is not None:
+        delete_group_event(db, user_id, event)
+    else:
+        personal_task.delete_event(db, user_id, event_id)
+
+
+def dispatch_create_note(db: Session, user_id: int, request: CreateNoteRequest) -> WorkNote:
+    if request.ma_nhom is not None:
+        return create_group_note(db, user_id, request)
+    if request.ma_su_kien is not None:
+        event = _active_event_or_404(db, request.ma_su_kien)
+        if event.ma_nhom is not None:
+            return create_group_note(db, user_id, request, event=event)
+    return personal_task.create_note(db, user_id, request)
+
+
+def dispatch_list_notes(
+    db: Session, user_id: int, event_id: int | None, group_id: int | None
+) -> list[WorkNote]:
+    if group_id is not None and event_id is not None:
+        raise AppError(400)
+    if group_id is not None:
+        return list_group_notes(db, user_id, group_id)
+    if event_id is not None:
+        event = _active_event_or_404(db, event_id)
+        if event.ma_nhom is not None:
+            return list_group_event_notes(db, user_id, event)
+    return personal_task.list_notes(db, user_id, event_id, group_id)
+
+
+def dispatch_update_note(
+    db: Session, user_id: int, note_id: int, request: UpdateNoteRequest
+) -> WorkNote:
+    note = _note_or_404(db, note_id)
+    if note.ma_nhom is not None:
+        return update_group_note(db, user_id, note, note.ma_nhom, request)
+    if note.ma_su_kien is not None:
+        event = _active_event_or_404(db, note.ma_su_kien)
+        if event.ma_nhom is not None:
+            return update_group_note(db, user_id, note, event.ma_nhom, request)
+    return personal_task.update_note(db, user_id, note_id, request)
+
+
+def dispatch_delete_note(db: Session, user_id: int, note_id: int) -> None:
+    note = _note_or_404(db, note_id)
+    if note.ma_nhom is not None:
+        delete_group_note(db, user_id, note, note.ma_nhom)
+    elif note.ma_su_kien is not None:
+        event = _active_event_or_404(db, note.ma_su_kien)
+        if event.ma_nhom is not None:
+            delete_group_note(db, user_id, note, event.ma_nhom)
+        else:
+            personal_task.delete_note(db, user_id, note_id)
+    else:
+        personal_task.delete_note(db, user_id, note_id)

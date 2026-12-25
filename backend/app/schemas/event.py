@@ -93,7 +93,7 @@ class UpdateEventRequest(Schema):
 
 
 class CreateEventRequest(UpdateEventRequest):
-    ma_nhom: int | None = None  # có giá trị khi tạo sự kiện nhóm
+    ma_nhom: Annotated[int, Field(gt=0)] | None = None  # có giá trị khi tạo sự kiện nhóm
 
     @model_validator(mode="after")
     def kiem_tra_nhom(self):

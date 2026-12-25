@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, get_current_user
+from app.schemas.event import EventDto, SetEventViewersRequest
 from app.schemas.group import (
     AddMemberRequest,
     CreateGroupRequest,
@@ -14,6 +15,7 @@ from app.schemas.group import (
     UpdateGroupRequest,
     UpdateSharingRequest,
 )
+from app.services.task import group_schedule
 from app.services.task import groups as task
 from app.services.utility.errors import error_responses
 
@@ -22,6 +24,7 @@ Db = Annotated[Session, Depends(get_db)]
 User = Annotated[CurrentUser, Depends(get_current_user)]
 GroupId = Annotated[int, Path(alias="maNhom", gt=0)]
 MemberId = Annotated[int, Path(alias="maND", gt=0)]
+EventId = Annotated[int, Path(alias="maSuKien", gt=0)]
 
 
 @router.get(
@@ -114,3 +117,14 @@ def add_group_member(group_id: GroupId, request: AddMemberRequest, user: User, d
 def remove_group_member(group_id: GroupId, member_id: MemberId, user: User, db: Db):
     task.remove_member(db, user.user_id, group_id, member_id)
     return Response(status_code=204)
+
+
+@router.put(
+    "/events/{maSuKien}/viewers",
+    response_model=EventDto,
+    responses=error_responses(400, 401, 403, 404, 422),
+    operation_id="setEventViewers",
+    openapi_extra={"x-task-service": ["TSK-10"], "x-use-case": ["1.4.10"]},
+)
+def set_event_viewers(event_id: EventId, request: SetEventViewersRequest, user: User, db: Db):
+    return group_schedule.set_event_viewers(db, user.user_id, event_id, request)

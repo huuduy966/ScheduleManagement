@@ -45,6 +45,7 @@ def test_26_operations_and_public_routes():
                 assert parameters == expected_params
     assert len(ids) == 26
     assert public == {('post', '/auth/' + name) for name in ('login', 'register', 'refresh')}
+    assert spec['paths']['/api/events/{maSuKien}/viewers']['put']['tags'] == ['Groups']
 
 
 def test_update_requires_title_and_one_complete_interval():

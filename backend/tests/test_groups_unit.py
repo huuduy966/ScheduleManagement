@@ -72,6 +72,26 @@ def test_create_group_rolls_back_when_add_member_fails(monkeypatch):
     db.rollback.assert_called_once()
 
 
+def test_create_group_calls_rollback_once_when_commit_fails(monkeypatch):
+    db = Mock()
+    db.commit.side_effect = RuntimeError("Commit failed")
+
+    def fake_add_group(_db, group):
+        group.ma_nhom = 10
+        group.ngay_tao = _now()
+        group.ngay_sua = _now()
+        return group
+
+    monkeypatch.setattr(groups.group_entity, "add_group", fake_add_group)
+    monkeypatch.setattr(groups.member_entity, "add_member", lambda _db, m: m)
+
+    with pytest.raises(RuntimeError, match="Commit failed"):
+        groups.create_group(db, 1, CreateGroupRequest(ten_nhom="Nhóm lỗi commit"))
+
+    db.commit.assert_called_once()
+    db.rollback.assert_called_once()
+
+
 def test_leader_required_and_cannot_remove_leader(monkeypatch):
     db = Mock()
     group = _sample_group(group_id=10, leader_id=1)

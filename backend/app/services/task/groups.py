@@ -18,14 +18,6 @@ from app.services.entity import users as user_entity
 from app.services.utility.errors import AppError
 
 
-def commit(db: Session) -> None:
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-
 def require_group(db: Session, group_id: int) -> Group:
     group = group_entity.get_group(db, group_id)
     if group is None:
@@ -71,7 +63,7 @@ def create_group(db: Session, user_id: int, request: CreateGroupRequest) -> Grou
     try:
         group_entity.add_group(db, group)
         member_entity.add_member(db, GroupMember(ma_nhom=group.ma_nhom, ma_nd=user_id))
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -86,7 +78,7 @@ def update_group(
     try:
         group.ten_nhom = request.ten_nhom
         group.mo_lich_chung = request.mo_lich_chung
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -99,7 +91,7 @@ def delete_group(db: Session, user_id: int, group_id: int) -> None:
     group = require_leader(db, user_id, group_id)
     try:
         group_entity.delete_group(db, group)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -111,7 +103,7 @@ def update_sharing(
     group = require_leader(db, user_id, group_id)
     try:
         group.mo_lich_chung = request.mo_lich_chung
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise
@@ -156,7 +148,7 @@ def add_member(
     member = GroupMember(ma_nhom=group_id, ma_nd=target_user.ma_nd)
     try:
         member_entity.add_member(db, member)
-        commit(db)
+        db.commit()
     except IntegrityError as exc:
         db.rollback()
         if getattr(exc.orig, "sqlstate", None) == "23505":
@@ -182,7 +174,7 @@ def remove_member(db: Session, user_id: int, group_id: int, target_user_id: int)
     try:
         viewer_entity.delete_by_group_member(db, group_id, target_user_id)
         member_entity.remove_member(db, member)
-        commit(db)
+        db.commit()
     except Exception:
         db.rollback()
         raise

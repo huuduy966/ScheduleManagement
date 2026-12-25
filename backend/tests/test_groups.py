@@ -516,3 +516,41 @@ def test_group_events_and_notes_crud_and_permissions(client: TestClient):
     assert client.delete(f"/api/events/{eid}", headers=leader["headers"]).status_code == 204
     assert client.get(f"/api/events/{eid}", headers=leader["headers"]).status_code == 404
     assert client.put(f"/api/notes/{en_id}", headers=leader["headers"], json={"noiDung": "x"}).status_code == 404
+
+
+def test_body_non_positive_ids_return_400(client: TestClient):
+    leader = register_and_login(client, "Trưởng nhóm")
+    gid = client.post(
+        "/api/groups", headers=leader["headers"], json={"tenNhom": "Nhóm ID"}
+    ).json()["maNhom"]
+
+    checks = [
+        client.post(
+            "/api/events",
+            headers=leader["headers"],
+            json={
+                "maNhom": 0,
+                "tieuDe": "Sai",
+                "ngayBatDau": "2026-12-25",
+                "ngayKetThuc": "2026-12-25",
+            },
+        ),
+        client.post(
+            "/api/notes",
+            headers=leader["headers"],
+            json={"maNhom": 0, "noiDung": "Sai"},
+        ),
+        client.post(
+            "/api/notes",
+            headers=leader["headers"],
+            json={"maSuKien": 0, "noiDung": "Sai"},
+        ),
+        client.post(
+            f"/api/groups/{gid}/members",
+            headers=leader["headers"],
+            json={"maND": 0},
+        ),
+    ]
+    for resp in checks:
+        assert resp.status_code == 400, resp.text
+        assert resp.json()["maLoi"] == "DU_LIEU_KHONG_HOP_LE"
