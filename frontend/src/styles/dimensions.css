@@ -1,0 +1,38 @@
+:root {
+  --sidebar-width: 256px;
+  --toolbar-height: 87px;
+  --calendar-header-height: 57px;
+  --hour-height: 58px;
+  --axis-width: 68px;
+  --radius-calendar: 13px;
+  --radius-event: 7px;
+  --radius-button: 8px;
+  --radius-dialog: 16px;
+  --control-size: 36px;
+  --gutter: 24px;
+}
+@media (max-height: 910px) {
+  :root {
+    --toolbar-height: 75px;
+    --calendar-header-height: 49px;
+  }
+}
+@media (max-width: 1320px) {
+  :root {
+    --gutter: 16px;
+    --axis-width: 58px;
+  }
+}
+@media (max-width: 1120px) {
+  :root {
+    --control-size: 44px;
+  }
+}
+@media (max-width: 700px) {
+  :root {
+    --toolbar-height: 119px;
+    --gutter: 8px;
+    --hour-height: 58px;
+    --calendar-header-height: 51px;
+  }
+}

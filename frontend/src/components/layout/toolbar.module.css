@@ -1,0 +1,186 @@
+.toolbar {
+  height: var(--toolbar-height);
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.toolbar svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.65;
+}
+.toolbar > span:first-child [role='tooltip'] {
+  left: 0;
+  transform: none;
+}
+.stamp,
+.nav,
+.theme button {
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-button);
+  box-shadow: 0 1px 2px var(--shadow-color);
+}
+.stamp {
+  display: grid;
+  text-align: center;
+  width: 44px;
+  height: 48px;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 500;
+}
+.stamp span {
+  background: var(--bg-app);
+  font-size: 9px;
+  line-height: 18px;
+  color: var(--text-secondary);
+}
+.heading h1 {
+  letter-spacing: -0.65px;
+  font-weight: 500;
+}
+.heading p {
+  animation: caption var(--duration-period) var(--ease-calendar);
+  font-size: 12px;
+  margin-top: 2px;
+  color: var(--text-secondary);
+}
+@keyframes caption {
+  from {
+    opacity: 0.1;
+    translate: 0 4px;
+  }
+}
+.theme svg {
+  animation: turn var(--duration-icon) var(--ease-sidebar);
+}
+@keyframes turn {
+  from {
+    transform: rotate(-45deg) scale(0.86);
+  }
+}
+.toolbar small {
+  color: var(--text-accent);
+  margin: auto;
+  background: var(--today);
+  border-radius: 20px;
+  padding: 4px 11px;
+  font-weight: 500;
+}
+.nav {
+  display: flex;
+  align-items: center;
+  height: var(--control-size);
+}
+.nav button {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  color: var(--text-secondary);
+}
+.nav button:hover {
+  background: var(--hover);
+  border-radius: 6px;
+}
+.nav svg {
+  width: 16px;
+  height: 16px;
+}
+.nav button:nth-child(2) {
+  width: auto;
+  padding: 0 12px;
+  border-inline: 1px solid var(--border-default);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+@media (max-width: 1320px) {
+  .toolbar {
+    gap: 6px;
+  }
+  .toolbar [role='group'] button {
+    padding-inline: 9px;
+  }
+}
+@media (max-width: 1120px) {
+  .nav button {
+    width: 44px;
+    height: 44px;
+  }
+  .toolbar [role='group'] button {
+    padding-inline: 6px;
+  }
+  .nav button:nth-child(2) {
+    padding: 0 8px;
+  }
+  .toolbar {
+    gap: 5px;
+  }
+}
+@media (max-width: 860px) {
+  .stamp {
+    display: none;
+  }
+  .toolbar small {
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .toolbar {
+    font-size: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .toolbar small {
+    position: absolute;
+    bottom: 5px;
+    right: 12px;
+  }
+  .heading {
+    margin-right: auto;
+  }
+}
+@media (max-width: 700px) {
+  .toolbar {
+    display: grid;
+    grid-template-columns: 44px 1fr 44px 44px;
+    grid-template-rows: 44px 44px;
+    gap: 9px 5px;
+    padding: 11px 0;
+  }
+  .toolbar h1 {
+    font-size: 16px;
+    letter-spacing: -0.4px;
+  }
+  .heading p {
+    font-size: 11px;
+    margin: 0;
+  }
+  .theme {
+    grid-area: 1/4;
+  }
+  .nav {
+    grid-area: 2/1/3/3;
+    justify-self: start;
+  }
+  .toolbar [role='group'] {
+    grid-area: 2/2/3/5;
+    justify-self: end;
+  }
+  .toolbar small {
+    bottom: 8px;
+    right: 10px;
+    padding: 5px 10px;
+  }
+}
+@media (max-width: 338px) {
+  .nav button:nth-child(2) {
+    padding: 0 3px;
+    font-size: 11px;
+  }
+  .toolbar [role='group'] button {
+    padding-inline: 2px;
+  }
+}

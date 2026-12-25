@@ -1,0 +1,28 @@
+[data-color='personal'] {
+  --mark: var(--event-personal-mark);
+  --ink: var(--event-personal-text);
+  --fill: var(--event-personal-bg);
+  --stroke: var(--event-personal-border);
+  --check-color: var(--ink);
+}
+[data-color='blue'] {
+  --mark: var(--event-blue-mark);
+  --ink: var(--event-blue-text);
+  --fill: var(--event-blue-bg);
+  --stroke: var(--event-blue-border);
+  --check-color: var(--ink);
+}
+[data-color='green'] {
+  --mark: var(--event-green-mark);
+  --ink: var(--event-green-text);
+  --fill: var(--event-green-bg);
+  --stroke: var(--event-green-border);
+  --check-color: var(--ink);
+}
+[data-color='orange'] {
+  --mark: var(--event-orange-mark);
+  --ink: var(--event-orange-text);
+  --fill: var(--event-orange-bg);
+  --stroke: var(--event-orange-border);
+  --check-color: var(--ink);
+}

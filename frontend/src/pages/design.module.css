@@ -1,0 +1,54 @@
+.page {
+  max-width: 720px;
+  margin: auto;
+  padding: 24px 12px;
+  display: grid;
+  gap: 14px;
+}
+.page header,
+.page section > div,
+.page form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.page section {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-calendar);
+  border-radius: var(--radius-calendar);
+}
+.page section > div {
+  justify-content: flex-start;
+}
+.page section > div:last-child {
+  justify-content: space-between;
+}
+.page form {
+  align-items: flex-end;
+}
+.page form > div {
+  flex: auto;
+}
+.page span {
+  font-weight: 500;
+}
+.page strong {
+  font-weight: 600;
+}
+.colors span {
+  border-bottom: 5px solid;
+  padding-bottom: 4px;
+}
+@media (max-width: 420px) {
+  .page section {
+    padding: 12px;
+  }
+  .page section > div[role='group'] {
+    gap: 0;
+  }
+}

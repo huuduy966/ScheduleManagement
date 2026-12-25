@@ -1,0 +1,17 @@
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/500.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+
+:root {
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-logo: Georgia, 'Times New Roman', serif;
+  --size-month: 20px;
+  --size-event: 12.5px;
+  --size-time: 11.5px;
+  --size-axis: 11px;
+}
+@media (max-width: 1120px) {
+  :root {
+    --size-month: 18px;
+  }
+}

@@ -1,0 +1,40 @@
+:root {
+  --duration-hover: 150ms;
+  --duration-sidebar: 250ms;
+  --duration-period: 295ms;
+  --duration-day-week: 390ms;
+  --duration-week-month: 475ms;
+  --duration-day-month: 520ms;
+  --duration-create: 220ms;
+  --duration-detail: 290ms;
+  --duration-close: 165ms;
+  --duration-drop: 245ms;
+  --duration-notice: 170ms;
+  --duration-theme: 570ms;
+  --duration-icon: 230ms;
+  --duration-orbit: 860ms;
+  --duration-comet: 600ms;
+  --duration-arc: 420ms;
+  --duration-glow: 2900ms;
+  --ease-eclipse: cubic-bezier(0.55, 0, 0.18, 1);
+  --ease-calendar: cubic-bezier(0.32, 0.04, 0.12, 1);
+  --ease-sidebar: cubic-bezier(0.24, 0.78, 0.24, 1);
+}
+html[data-eclipse]::view-transition-old(root),
+html[data-eclipse]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-eclipse]::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before,
+  *::backdrop {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
