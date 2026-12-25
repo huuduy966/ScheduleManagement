@@ -7,11 +7,16 @@ import ProfilePage from './pages/ProfilePage'
 import NotesPage from './pages/NotesPage'
 import GroupsPage from './pages/GroupsPage'
 import SyncPage from './pages/SyncPage'
+
 export default function AppRoutes() {
-  const { id, permissions } = useSession()
+  const { id, permissions, invalidSource } = useSession()
   const { pathname, search } = useLocation()
-  if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản thử chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
+  if (invalidSource)
+    return (
+      <p role="alert">
+        Giá trị VITE_DATA_SOURCE không hợp lệ. Chỉ chấp nhận &quot;mock&quot; hoặc &quot;api&quot;.
+      </p>
+    )
   if (pathname === '/login') return <LoginPage />
   if (pathname === '/register') return <RegisterPage />
   if (!id) return <Navigate to="/login" replace state={{ from: pathname + search }} />

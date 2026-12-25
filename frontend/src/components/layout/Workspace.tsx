@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { CalendarDays, FileText, Users, RefreshCw, UserRound, Moon, Sun, Orbit } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
+import { getDataSource } from '../../services'
 import { Button, IconButton } from '../ui/Controls'
 import { Dialog } from '../ui/Feedback'
 import css from './workspace.module.css'
@@ -46,7 +47,7 @@ export function Workspace({
       </header>
       <main key={pathname} className={guest ? css.guest : ''}>
         <div className={css.hero}>
-          <small>ASTRAL　 /　 DỮ LIỆU MẪU</small>
+          <small>{getDataSource() === 'api' ? 'ASTRAL' : 'ASTRAL　 /　 DỮ LIỆU MẪU'}</small>
           <h1>{title}</h1>
           <i aria-hidden />
         </div>

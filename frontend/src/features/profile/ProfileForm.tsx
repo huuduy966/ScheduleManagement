@@ -1,35 +1,53 @@
 import { useState } from 'react'
 import { css } from '../../components/layout/Workspace'
 import { Button, Input } from '../../components/ui/Controls'
+import { isProblem, message } from '../../services/eventService'
 import { useSession } from '../auth/SessionProvider'
+
 export default function ProfileForm() {
-  const { user, auth, refresh } = useSession()
+  const { user, updateProfile } = useSession()
   const [change, setChange] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [done, setDone] = useState(false)
+  if (!user) return null
   return (
     <section>
       <h2>Thông tin cá nhân</h2>
       <form
         className={css.form}
         onChange={() => setDone(false)}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
+          if (busy) return
           const data = new FormData(e.currentTarget)
-          const hoTen = String(data.get('name'))
+          const hoTen = String(data.get('name') ?? '')
+          const pair = change
+            ? {
+                matKhauCu: String(data.get('old') ?? ''),
+                matKhauMoi: String(data.get('next') ?? ''),
+              }
+            : undefined
+          if (pair && (!pair.matKhauCu || !pair.matKhauMoi)) {
+            setError('Nhập đủ mật khẩu cũ và mới.')
+            return
+          }
+          setBusy(true)
+          setError('')
           try {
-            const pair = change
-              ? { matKhauCu: String(data.get('old')), matKhauMoi: String(data.get('next')) }
-              : undefined
-            if (pair && (!pair.matKhauCu || !pair.matKhauMoi))
-              throw Error('Nhập đủ mật khẩu cũ và mới.')
-            auth.update(user, { hoTen, ...pair })
-            refresh()
-            setError('')
+            await updateProfile({ hoTen, ...pair })
             setDone(true)
             setChange(false)
           } catch (err) {
-            setError((err as Error).message)
+            setError(
+              isProblem(err)
+                ? message(err)
+                : err instanceof Error
+                  ? err.message
+                  : 'Không thể cập nhật hồ sơ.',
+            )
+          } finally {
+            setBusy(false)
           }
         }}
       >
@@ -52,7 +70,7 @@ export default function ProfileForm() {
         )}
         {error && <p role="alert">{error}</p>}
         {done && <p role="status">Đã cập nhật hồ sơ.</p>}
-        <Button primary type="submit">
+        <Button primary type="submit" loading={busy}>
           Lưu hồ sơ
         </Button>
       </form>

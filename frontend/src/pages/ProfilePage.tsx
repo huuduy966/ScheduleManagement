@@ -4,9 +4,11 @@ import { Button } from '../components/ui/Controls'
 import { useSession } from '../features/auth/SessionProvider'
 import ProfileForm from '../features/profile/ProfileForm'
 import { GoogleLink } from '../features/sync/SyncPanel'
+
 export default function ProfilePage() {
-  const { switchUser, user } = useSession()
+  const { logout, user } = useSession()
   const navigate = useNavigate()
+  if (!user) return null
   return (
     <Workspace title="Hồ sơ">
       <div className={css.columns}>
@@ -19,7 +21,7 @@ export default function ProfilePage() {
           <GoogleLink />
           <Button
             onClick={() => {
-              switchUser(0)
+              logout()
               navigate('/login', { replace: true })
             }}
           >
