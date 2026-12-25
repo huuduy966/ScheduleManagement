@@ -10,20 +10,42 @@
   --duration-close: 165ms;
   --duration-drop: 245ms;
   --duration-notice: 170ms;
-  --duration-theme: 570ms;
+  --duration-theme: 320ms;
   --duration-icon: 230ms;
   --duration-orbit: 860ms;
   --duration-comet: 600ms;
   --duration-arc: 420ms;
   --duration-glow: 2900ms;
-  --ease-eclipse: cubic-bezier(0.55, 0, 0.18, 1);
+  --ease-eclipse: cubic-bezier(0.22, 0.61, 0.36, 1);
   --ease-calendar: cubic-bezier(0.32, 0.04, 0.12, 1);
   --ease-sidebar: cubic-bezier(0.24, 0.78, 0.24, 1);
 }
+html[data-eclipse]::view-transition-group(root),
 html[data-eclipse]::view-transition-old(root),
-html[data-eclipse]::view-transition-new(root) {
+html[data-eclipse]::view-transition-new(root),
+html[data-eclipse]::view-transition-group(theme-icon) {
   animation: none;
   mix-blend-mode: normal;
+}
+html[data-eclipse]::view-transition-old(theme-icon) {
+  animation: theme-icon-exit var(--duration-icon) var(--ease-sidebar) both;
+  mix-blend-mode: normal;
+}
+html[data-eclipse]::view-transition-new(theme-icon) {
+  animation: theme-icon-enter var(--duration-icon) var(--ease-sidebar) both;
+  mix-blend-mode: normal;
+}
+@keyframes theme-icon-exit {
+  to {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.65);
+  }
+}
+@keyframes theme-icon-enter {
+  from {
+    opacity: 0;
+    transform: rotate(-45deg) scale(0.65);
+  }
 }
 html[data-eclipse]::view-transition {
   pointer-events: none;

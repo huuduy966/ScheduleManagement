@@ -1,20 +1,11 @@
-import {
-  Moon,
-  Sun,
-  PanelLeftOpen,
-  PanelLeftClose,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-} from 'lucide-react'
+import { PanelLeftOpen, PanelLeftClose, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import { IconButton, SegmentedControl } from '../ui/Controls'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import { monthTitle, views, type Calendar } from '../../features/calendar/useCalendar'
-import { useTheme } from '../../hooks/useTheme'
 import css from './toolbar.module.css'
 
 type Props = { calendar: Calendar; toggle: () => void; expanded: boolean; search: () => void }
 export function Toolbar({ calendar: c, toggle, expanded, search }: Props) {
-  const { theme, toggleTheme } = useTheme()
   return (
     <header className={css.toolbar}>
       <IconButton label="Thanh bên" aria-expanded={expanded} onClick={toggle}>
@@ -45,9 +36,7 @@ export function Toolbar({ calendar: c, toggle, expanded, search }: Props) {
       </div>
       <SegmentedControl label="Chế độ xem" options={views} value={c.view} onChange={c.setView} />
       <div className={css.theme}>
-        <IconButton label="Đổi sáng tối" onClick={toggleTheme}>
-          {theme === 'light' ? <Moon /> : <Sun />}
-        </IconButton>
+        <ThemeToggle />
       </div>
     </header>
   )
