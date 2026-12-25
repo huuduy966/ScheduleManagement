@@ -149,8 +149,8 @@ Hệ thống chạy bình thường mọi chức năng lịch/ghi chú/nhóm khi
        `http://127.0.0.1:8000/api/auth/google/callback`
        *(Backend tự đổi mã OAuth. Trên Astral UI, bấm **Liên kết Google** sẽ mở tab mới nên giữ nguyên được phiên JWT trên tab chính; hoàn tất xong quay lại bấm **Kiểm tra lại trạng thái**.)*
      - **Cách B — Redirect về trang frontend SPA:**
-       `http://localhost:5173/sync`
-       *(Dùng khi muốn tự gửi `POST /api/auth/google/link` từ frontend hoặc client bên ngoài. Lưu ý: vì token JWT của web hiện giữ trong bộ nhớ, full-page redirect trên cùng tab sẽ làm mất phiên đăng nhập nếu chưa bổ sung HttpOnly cookie.)*
+       `http://localhost:5173/sync` (hoặc `/profile`)
+       *(Astral mở tab mới để xác thực và gửi kết quả về tab gốc qua `BroadcastChannel`, giữ nguyên phiên JWT trong bộ nhớ trên tab gốc. Nếu trình duyệt chặn tab mới, cho phép popup rồi thử lại.)*
 5. Sao chép **Client ID** và **Client Secret**.
 
 ### Bước 2 · Cấu hình `.env` ở thư mục gốc repo
@@ -180,7 +180,7 @@ GOOGLE_SYNC_ENABLED=true
 1. Đăng nhập tài khoản cá nhân → vào **Hồ sơ** hoặc **Đồng bộ**.
 2. Bấm **Liên kết Google** → xác thực bằng Gmail đã thêm vào Test users và cấp quyền.
    - Với **Cách A**: tab mới hiển thị `{"status":"linked"}`, quay lại tab Astral bấm **Kiểm tra lại trạng thái** → thấy email Google đã liên kết.
-   - Với **Cách B**: ứng dụng nhận `?code=...&state=...` và gọi `POST /api/auth/google/link` đúng 1 lần.
+   - Với **Cách B**: tab phụ chuyển `?code=...&state=...` (hoặc `?error=...`) về tab gốc qua `BroadcastChannel`; tab gốc kiểm tra `state`, gọi `POST /api/auth/google/link` đúng 1 lần rồi đọc lại hồ sơ.
 3. Tại `/sync`, chọn lịch (**Cá nhân** hoặc **Nhóm** bạn làm trưởng nhóm) rồi bấm **Đồng bộ ngay** (`POST /api/sync/google` với `huongDongBo: "HaiChieu"`). Sau khi xong, hệ thống hiện số lượng `Đẩy lên`, `Kéo về`, `Lỗi`, `Chờ đối soát` và tải lại trạng thái từng sự kiện (`NoiBo`, `ChoDongBo`, `DaDongBo`, `LoiDongBo`, `ChoDoiSoat`).
 4. Khi muốn ngắt kết nối: bấm **Hủy liên kết** (`DELETE /api/auth/google/link` → `204`).
 
