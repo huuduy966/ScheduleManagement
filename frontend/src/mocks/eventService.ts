@@ -1,3 +1,4 @@
+import { groupService } from './groupService'
 import type { CreateEventRequest, EventDto, DateRange, ViewerRequest } from '../types/event'
 import { eventsUrl, problem, isProblem, type EventService } from '../services/eventService'
 import { inRange, zone } from '../features/calendar/calendarDates'
@@ -10,13 +11,8 @@ export function createMock(seed: EventDto[]) {
   const rows = copy(seed)
   const history: Entry[] = []
   let next = Math.max(0, ...rows.map((e) => e.maSuKien)) + 1
-  const shared = new Set([10, 20])
-  function canManage(user: number, group: number) {
-    return (group === 10 && user === 101) || (group === 20 && user === 104)
-  }
-  function member(user: number, group: number) {
-    return group === 10 ? [102, 103].includes(user) : group === 20 && user === 101
-  }
+  const teams = groupService(rows)
+  const { shared, canManage, member } = teams
   function canRead(user: number, e: EventDto) {
     if (e.maNhom == null) return e.maNguoiTao === user
     if (canManage(user, e.maNhom)) return true
@@ -139,6 +135,17 @@ export function createMock(seed: EventDto[]) {
   }
   return {
     history,
+    teams,
+    readable: (user: number) =>
+      rows.filter((e) => canRead(user, e)).map((e) => publicView(user, e)),
+    calendars: (user: number) => [
+      { maNhom: null, name: 'Cá nhân' },
+      ...teams.list(user).map((g) => ({ maNhom: g.maNhom, name: g.tenNhom })),
+    ],
+    syncRows(user: number, group: number | null) {
+      if (group !== null && !canManage(user, group)) throw Error('Chỉ trưởng nhóm được đồng bộ.')
+      return rows.filter((e) => e.maNhom === group && canRead(user, e))
+    },
     canManage,
     member,
     shared,
@@ -155,6 +162,7 @@ export function createMock(seed: EventDto[]) {
       e.cheDoXem = checked.cheDoXem
       e.danhSachNguoiXem = checked.danhSachMaND
       e.ngaySua = new Date().toISOString()
+      teams.changed(user)
       return publicView(user, e)
     },
   }
