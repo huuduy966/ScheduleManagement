@@ -40,8 +40,7 @@ export function Sidebar({ calendar: c, close, show }: Props) {
       <div className={css.scroll}>
         <div className={css.create}>
           <Button primary onClick={() => show('Tạo mới')}>
-            <Plus size={17} />
-            Tạo mới <kbd>N</kbd>
+            Tạo mới
           </Button>
           {close && (
             <IconButton label="Đóng thanh bên" onClick={close}>

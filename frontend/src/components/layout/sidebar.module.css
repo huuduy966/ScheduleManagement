@@ -26,20 +26,11 @@
   margin: 10px 0 17px;
 }
 .create > button {
-  position: relative;
   flex: 1;
   height: 38px;
 }
 .create span button {
   border-color: var(--border-default);
-}
-.create kbd {
-  font: 500 11px var(--font-body);
-  position: absolute;
-  right: 14px;
-  border: 1px solid currentColor;
-  padding: 0 5px;
-  border-radius: 5px;
 }
 .sidebar nav {
   display: grid;
