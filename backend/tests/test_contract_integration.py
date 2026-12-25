@@ -1,4 +1,6 @@
-"""Hợp đồng của 17 thao tác đã triển khai theo mục 2.3.2."""
+"""Hợp đồng của 26 thao tác (15 đường dẫn) đã triển khai theo mục 2.3.2 (chưa gồm API-16)."""
+import re
+
 from app.main import create_app
 
 ROUTES = {
@@ -9,13 +11,20 @@ ROUTES = {
     '/users/me': {'get': 200, 'put': 200},
     '/events': {'post': 201, 'get': 200},
     '/events/{maSuKien}': {'get': 200, 'put': 200, 'delete': 204},
+    '/events/{maSuKien}/viewers': {'put': 200},
     '/notes': {'post': 201, 'get': 200},
     '/notes/{maGhiChu}': {'put': 200, 'delete': 204},
+    '/groups': {'get': 200, 'post': 201},
+    '/groups/{maNhom}': {'put': 200, 'delete': 204},
+    '/groups/{maNhom}/sharing': {'patch': 200},
+    '/groups/{maNhom}/members': {'get': 200, 'post': 201},
+    '/groups/{maNhom}/members/{maND}': {'delete': 204},
 }
 
 
-def test_17_operations_and_public_routes():
+def test_26_operations_and_public_routes():
     spec = create_app().openapi()
+    assert '/api/sync/google' not in spec['paths']
     ids = set()
     public = set()
     for route, methods in ROUTES.items():
@@ -31,10 +40,12 @@ def test_17_operations_and_public_routes():
                 scheme = next(iter(op['security'][0]))
                 assert spec['components']['securitySchemes'][scheme]['scheme'] == 'bearer'
             parameters = [p['name'] for p in op.get('parameters', []) if p['in'] == 'path']
-            if '{' in route:
-                assert parameters == [route.split('{')[1][:-1]]
-    assert len(ids) == 17
+            expected_params = re.findall(r'\{([^}]+)\}', route)
+            if expected_params:
+                assert parameters == expected_params
+    assert len(ids) == 26
     assert public == {('post', '/auth/' + name) for name in ('login', 'register', 'refresh')}
+    assert spec['paths']['/api/events/{maSuKien}/viewers']['put']['tags'] == ['Groups']
 
 
 def test_update_requires_title_and_one_complete_interval():

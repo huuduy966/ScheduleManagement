@@ -202,11 +202,13 @@ Các chỗ đang gọi `AppError(403)` vẫn chạy và trả mã chung `KHONG_D
 | 400 | Thiếu trường, ID sai kiểu, trộn ngày và giờ | `DU_LIEU_KHONG_HOP_LE` |
 | 401 | Thiếu token hoặc token không hợp lệ | `CHUA_XAC_THUC` |
 | 403 | Thiếu quyền chung hoặc cần quyền trưởng nhóm | `KHONG_DU_QUYEN`, `KHONG_PHAI_TRUONG_NHOM` |
-| 404 | Không tìm thấy hoặc cần ẩn tài nguyên | `KHONG_TIM_THAY` |
-| 409 | Xung đột, ví dụ email đã đăng ký | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI` |
-| 422 | Sai nghiệp vụ, ví dụ kết thúc trước khi bắt đầu | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE` |
+| 404 | Không tìm thấy hoặc sự kiện đã xóa mềm | `KHONG_TIM_THAY` |
+| 409 | Xung đột dữ liệu hoặc trạng thái | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI`, `THANH_VIEN_DA_TON_TAI`, `KHONG_THE_XOA_TRUONG_NHOM` |
+| 422 | Sai nghiệp vụ, ví dụ kết thúc trước khi bắt đầu | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE`, `NGUOI_XEM_KHONG_THUOC_NHOM`, `KHONG_PHAI_SU_KIEN_NHOM` |
 | 500 | Lỗi xử lý ngoài dự kiến | `LOI_HE_THONG` |
 | 502 | Google không phản hồi khi đồng bộ | `LOI_GOOGLE` |
+
+**Quy ước phân tách `403` và `404`:** Tài nguyên không tồn tại hoặc sự kiện đã xóa mềm trả `404 KHONG_TIM_THAY`. Tài nguyên đang tồn tại nhưng người gọi không có quyền xem hoặc không phải trưởng nhóm trả `403` với `KHONG_DU_QUYEN` hoặc `KHONG_PHAI_TRUONG_NHOM` (thống nhất trên cả nhánh cá nhân 4.4 và nhánh nhóm 4.5).
 
 Nếu đã lưu sự kiện rồi mới gặp lỗi Google, giữ sự kiện với trạng thái `ChoDongBo` hoặc `LoiDongBo` để thử lại. Khi cần thêm nguyên nhân lỗi, thêm vào bảng mã của UTL-06 và báo cho người làm giao diện.
 

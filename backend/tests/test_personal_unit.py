@@ -57,7 +57,17 @@ def test_ownership_and_time_errors_rollback(monkeypatch):
     db.commit.assert_not_called()
 
 
-def test_openapi_and_group_dispatch_without_database():
+def test_openapi_and_group_dispatch_without_database(monkeypatch):
+    from app.api.v1 import personal as personal_router
+
+    captured = {}
+
+    def fake_list_group_events(db, user_id, group_id, start, end):
+        captured["args"] = (user_id, group_id, start, end)
+        return []
+
+    monkeypatch.setattr(personal_router.group_schedule, "list_group_events", fake_list_group_events)
+
     app = create_app()
     app.dependency_overrides[get_db] = lambda: object()
     app.dependency_overrides[get_current_user] = lambda: CurrentUser(user_id=1)
@@ -67,8 +77,11 @@ def test_openapi_and_group_dispatch_without_database():
         assert '/api/auth/register' in spec['paths']
         assert '/api/auth/google/link' in spec['paths']
         assert '/api/auth/refresh' in spec['paths']
+        assert '/api/groups' in spec['paths']
+        assert '/api/events/{maSuKien}/viewers' in spec['paths']
         assert '/api/v1/users' not in spec['paths']
         assert 'maLoi' in spec['components']['schemas']['ProblemDetails']['required']
         assert 'tieuDe' in spec['components']['schemas']['CreateEventRequest']['properties']
         response = client.get('/api/events', params={'from': '2026-12-23T00:00:00Z', 'to': '2026-12-24T00:00:00Z', 'maNhom': 9})
-        assert response.status_code == 403 and response.json()['maLoi'] == 'KHONG_DU_QUYEN'
+        assert response.status_code == 200 and response.json() == []
+        assert captured["args"][:2] == (1, 9)

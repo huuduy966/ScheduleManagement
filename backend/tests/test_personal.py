@@ -41,7 +41,7 @@ def test_personal_crud_and_ownership(client):
     assert client.get(f'/api/events/{eid}', headers=other).status_code == 403
     assert client.put(f'/api/events/{eid}', headers=other, json=event).status_code == 403
     assert client.post('/api/notes', headers=other, json={'maSuKien': eid, 'noiDung': 'X'}).status_code == 403
-    assert client.post('/api/events', headers=owner, json={**event, 'maNhom': 1}).status_code == 403
+    assert client.post('/api/events', headers=owner, json={**event, 'maNhom': 99999999}).status_code == 404
     assert client.put(f'/api/events/{eid}', headers=owner, json={**event, 'tieuDe': 'Mới'}).json()['tieuDe'] == 'Mới'
     note = client.post('/api/notes', headers=owner, json={'maSuKien': eid, 'noiDung': 'Ghi chú'})
     assert note.status_code == 201

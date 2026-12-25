@@ -48,6 +48,7 @@ def test_register_login_and_me(auth_client):
         'email': email, 'hoTen': 'Khác', 'matKhau': 'test-password-123',
     })
     assert duplicate.status_code == 409
+    assert duplicate.json()['maLoi'] == 'EMAIL_DA_TON_TAI'
     for bad_email, bad_password in [(email, 'wrong-password'), (f'{uuid4().hex}@test.example', 'wrong-password')]:
         response = client.post('/api/auth/login', json={'email': bad_email, 'matKhau': bad_password})
         assert response.status_code == 401

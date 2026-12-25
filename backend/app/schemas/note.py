@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.schemas.base import NoiDung, Schema
@@ -11,8 +12,8 @@ class UpdateNoteRequest(Schema):
 
 
 class CreateNoteRequest(UpdateNoteRequest):
-    ma_su_kien: int | None = None
-    ma_nhom: int | None = None
+    ma_su_kien: Annotated[int, Field(gt=0)] | None = None
+    ma_nhom: Annotated[int, Field(gt=0)] | None = None
 
     @model_validator(mode="after")
     def mot_doi_tuong(self):

@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from app.schemas.base import Email, Schema, Ten
@@ -33,7 +34,7 @@ class GroupDto(Schema):
 
 class AddMemberRequest(Schema):
     email: Email | None = None
-    ma_nd: int | None = None
+    ma_nd: Annotated[int, Field(gt=0)] | None = None
 
     @model_validator(mode="after")
     def dung_mot_truong(self):
