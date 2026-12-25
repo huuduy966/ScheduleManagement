@@ -10,11 +10,11 @@ import type { Outcome } from './EventForm'
 import css from './events.module.css'
 type Choice = { cheDoXem: Visibility; danhSachNguoiXem: number[] }
 export function ViewerPicker({
-  group,
+  members,
   value,
   change,
 }: {
-  group: number
+  members: number[]
   value: Choice
   change: (v: Choice) => void
 }) {
@@ -35,7 +35,7 @@ export function ViewerPicker({
       {value.cheDoXem === 'GioiHan' && (
         <>
           <small>Người được chọn vẫn xem được khi lịch chung tắt.</small>
-          {(group === 10 ? [102, 103] : [101]).map((id) => (
+          {members.map((id) => (
             <Checkbox
               key={id}
               label={'Thành viên ' + id}
@@ -96,7 +96,7 @@ export function ViewerDialog({
     >
       <p>{item.tieuDe}</p>
       <ViewerPicker
-        group={item.maNhom!}
+        members={c.db.teams.members(c.user, item.maNhom!)}
         value={value}
         change={(v) => {
           setValue(v)

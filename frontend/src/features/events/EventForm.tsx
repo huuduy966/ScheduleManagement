@@ -1,5 +1,4 @@
 import { ViewerPicker } from './ViewerPicker'
-import { calendars } from '../../mocks/fixtures'
 import type { Calendar } from '../calendar/useCalendar'
 import { useRef, useState, type FormEvent } from 'react'
 import { Button, Checkbox, Input, Select } from '../../components/ui/Controls'
@@ -34,9 +33,9 @@ export function EventForm({
   const [initial] = useState(() => initialDraft(slot, item))
   const [form, setForm] = useState(initial)
   const service = form.maNhom != null && calendar ? calendar.groups : primary
-  const choices = calendars.filter(
-    (g) => g.maNhom == null || calendar?.db.canManage(calendar.user, g.maNhom),
-  )
+  const choices = (
+    calendar?.db.calendars(calendar.user) ?? [{ maNhom: null, name: 'Cá nhân' }]
+  ).filter((g) => g.maNhom == null || calendar?.db.canManage(calendar.user, g.maNhom))
   const [full, setFull] = useState(!quick)
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -194,7 +193,7 @@ export function EventForm({
                   </Select>
                   {form.maNhom != null && (
                     <ViewerPicker
-                      group={form.maNhom}
+                      members={calendar?.db.teams.members(calendar.user, form.maNhom) ?? []}
                       value={form}
                       change={(v) => {
                         setError(undefined)

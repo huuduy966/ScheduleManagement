@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Button, Select, Checkbox } from '../components/ui/Controls'
 import type { Calendar } from '../features/calendar/useCalendar'
-import { calendars } from './fixtures'
 export function SampleSettings({
   calendar: c,
   apply,
@@ -10,15 +9,19 @@ export function SampleSettings({
   apply: (user: number) => void
 }) {
   const [user, setUser] = useState(c.user)
-  const group = calendars.find((g) => g.maNhom != null && c.db.canManage(c.user, g.maNhom))
+  const group = c.db
+    .calendars(c.user)
+    .find((g) => g.maNhom != null && c.db.canManage(c.user, g.maNhom))
   const [shared, setShared] = useState(group ? c.db.shared.has(group.maNhom!) : false)
   return (
     <>
       <Select label="Tài khoản mẫu" value={user} onChange={(e) => setUser(Number(e.target.value))}>
-        <option value="101">101 · Minh Khánh, trưởng nhóm SOA</option>
-        <option value="102">102 · Thành viên nhóm SOA</option>
-        <option value="103">103 · Thành viên nhóm SOA</option>
-        <option value="104">104 · Trưởng nhóm học HSK</option>
+        {[101, 102, 103, 104].map((id) => (
+          <option key={id} value={id}>
+            Tài khoản {id}
+          </option>
+        ))}
+        {c.user > 104 && <option value={c.user}>Tài khoản {c.user}</option>}
       </Select>
       {group && (
         <Checkbox
@@ -34,8 +37,7 @@ export function SampleSettings({
         primary
         onClick={() => {
           if (group?.maNhom) {
-            if (shared) c.db.shared.add(group.maNhom)
-            else c.db.shared.delete(group.maNhom)
+            c.db.teams.share(c.user, group.maNhom, shared)
           }
           apply(user)
         }}

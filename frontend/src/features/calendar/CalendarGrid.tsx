@@ -1,7 +1,7 @@
 import { composing } from './useCalendarShortcuts'
 import { format, isSameDay, isSameMonth, isWeekend } from 'date-fns'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { palette, calendarName } from '../../mocks/fixtures'
+import { palette } from '../../mocks/fixtures'
 import { Button } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { layoutDay, onDay, type CalendarItem, type Segment } from './calendarLayout'
@@ -28,8 +28,12 @@ function DayHeading({ day, selected }: { day: Date; selected: boolean }) {
   )
 }
 
-function describe(e: CalendarItem) {
-  return [e.tieuDe, calendarName(e.maNhom), timeLabel(e)].join(', ')
+function describe(e: CalendarItem, c: Calendar) {
+  return [
+    e.tieuDe,
+    c.db.calendars(c.user).find((g) => g.maNhom === e.maNhom)?.name,
+    timeLabel(e),
+  ].join(', ')
 }
 function MonthView({ calendar: c, show, more }: Props & { more: More }) {
   const panel = useRef<HTMLElement>(null)
@@ -69,8 +73,8 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
                 key={e.maSuKien}
                 data-id={e.maSuKien}
                 data-color={palette(e.maNhom)}
-                aria-label={describe(e)}
-                title={describe(e)}
+                aria-label={describe(e, c)}
+                title={describe(e, c)}
                 onClick={() => show(e)}
               >
                 {e.tieuDe}
@@ -204,8 +208,8 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
         }
         className={css.event}
         style={s ? position(s.start, s.end, s.lane, s.lanes) : undefined}
-        aria-label={describe(event)}
-        title={describe(event)}
+        aria-label={describe(event, c)}
+        title={describe(event, c)}
         data-next={event === c.next}
         data-color={palette(event.maNhom)}
         data-split={s?.lanes === 2}
