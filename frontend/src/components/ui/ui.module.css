@@ -3,6 +3,7 @@
 .segment,
 .field input,
 .field select,
+.fieldControls,
 .popup {
   background: var(--bg-dialog);
   border-radius: var(--radius-button);
@@ -116,6 +117,33 @@
 .field input[aria-invalid='true'] {
   border-color: var(--error);
 }
+.field:has(.fieldControls) {
+  align-content: start;
+}
+.fieldControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--control-size);
+  border-color: var(--border-control);
+}
+.fieldControls:has(input:focus-visible) {
+  border-color: var(--color-orbit);
+}
+.fieldControls:has(input[aria-invalid='true']) {
+  border-color: var(--error);
+}
+.field .fieldControls input {
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.field .fieldControls input:focus-visible {
+  outline-color: transparent;
+}
+.fieldControls > button {
+  border-radius: 0 calc(var(--radius-button) - 1px) calc(var(--radius-button) - 1px) 0;
+}
 :global([role='alert']) {
   color: var(--error);
 }
@@ -147,7 +175,7 @@
 }
 .check input:focus-visible + span {
   outline: 2px solid var(--color-orbit);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .dialog,
 .popup {

@@ -9,15 +9,15 @@
     ),
     var(--bg-app);
 }
-.sky header,
+.sky > header,
 .sky nav,
-.sky header a,
+.sky > header a,
 .actions {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.sky header {
+.sky > header {
   padding: 14px max(4vw, 16px);
   justify-content: space-between;
   background: var(--bg-calendar);
@@ -208,7 +208,7 @@
   }
 }
 @media (max-width: 820px) {
-  .sky header {
+  .sky > header {
     flex-wrap: wrap;
   }
   .sky nav {

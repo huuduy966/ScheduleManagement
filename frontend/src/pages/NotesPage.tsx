@@ -4,6 +4,8 @@ import { PenLine } from 'lucide-react'
 import { Workspace, Confirm, css } from '../components/layout/Workspace'
 import { Button, Input } from '../components/ui/Controls'
 import { Toast } from '../components/ui/Feedback'
+import { ScheduleField } from '../features/calendar/ScheduleField'
+import { scheduleValue } from '../features/calendar/scheduleValues'
 import NoteEditor from '../features/notes/NoteEditor'
 import { useSession } from '../features/auth/SessionProvider'
 import { isProblem, message } from '../services/eventService'
@@ -22,6 +24,7 @@ export default function NotesPage() {
   const [notice, setNotice] = useState('')
 
   const [month, setMonth] = useState('')
+  const [monthInput, setMonthInput] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
     const controller = new AbortController()
@@ -86,11 +89,15 @@ export default function NotesPage() {
         />
         {client.mode === 'api' && (
           <>
-            <Input
+            <ScheduleField
               label="Tháng sự kiện"
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
+              kind="month"
+              value={monthInput}
+              onChange={(value) => {
+                setMonthInput(value)
+                const parsed = scheduleValue(value, 'month')
+                if (parsed || !value.trim()) setMonth(parsed ?? '')
+              }}
             />
             <small>
               Ghi chú sự kiện nhóm và danh sách sự kiện theo tháng đã chọn. Để trống để xem 180 ngày
