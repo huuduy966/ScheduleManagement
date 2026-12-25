@@ -131,19 +131,26 @@ npm run e2e:live   # Playwright Edge nối FastAPI thật ở cổng 8000 (cần
 
 Hệ thống chạy bình thường mọi chức năng lịch/ghi chú/nhóm khi `GOOGLE_SYNC_ENABLED=false`. Để **liên kết và đồng bộ hai chiều thật với Google Calendar**, làm theo 3 bước sau:
 
-### Bước 1 · Tạo OAuth 2.0 Client trên Google Cloud Console
+### Bước 1 · Tạo OAuth 2.0 Client trên Google Cloud Console (Google Auth Platform)
+
+Google đã chuyển màn hình `OAuth consent screen` cũ sang giao diện **Google Auth Platform** với các mục riêng ở menu trái (`Overview`, `Branding`, `Audience`, `Data Access`, `Clients`).
 
 1. Vào [Google Cloud Console](https://console.cloud.google.com/), chọn hoặc tạo project.
 2. Mở **APIs & Services → Library**, tìm và bật **Google Calendar API**.
-3. Mở **APIs & Services → OAuth consent screen**:
-   - Chọn **External**, điền tên ứng dụng và email hỗ trợ.
-   - Ở mục **Scopes**, thêm đúng 3 scope backend yêu cầu:
+3. Mở **Google Auth Platform → Overview** *(nếu bấm **APIs & Services → OAuth consent screen**, Google sẽ chuyển về đây)*:
+   - **Nếu là project mới chưa thiết lập:** Bấm **Get started** → điền **App Information** (tên ứng dụng, email hỗ trợ) → ở mục **Audience**, chọn **External** *(với Gmail cá nhân không thuộc Google Workspace, tùy chọn **Internal** sẽ bị khóa)* → điền **Contact Information** → tích đồng ý chính sách và bấm **Create**.
+   - **Nếu project đã thiết lập trước đó:** Bỏ qua nút **Get started** và chỉnh trực tiếp ở các mục menu trái bên dưới (`Branding`, `Audience`, `Data Access`, `Clients`).
+4. Mở **Google Auth Platform → Audience**:
+   - Đảm bảo **User type** là **External** và **Publishing status** là **Testing**.
+   - Tại mục **Test users**, bấm **+ Add users** và thêm các địa chỉ Gmail sẽ dùng để thử nghiệm.
+5. Mở **Google Auth Platform → Data Access**:
+   - Bấm **Add or remove scopes**, thêm đủ 3 scope backend yêu cầu:
      - `openid`
      - `email`
      - `https://www.googleapis.com/auth/calendar`
-   - Ở mục **Test users**, thêm các địa chỉ Gmail sẽ dùng để thử nghiệm (khi app ở trạng thái Testing).
-4. Mở **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
-   - Application type: **Web application**.
+   - Bấm **Update → Save**.
+6. Mở **Google Auth Platform → Clients → + Create client** *(hoặc **APIs & Services → Credentials → + Create Credentials → OAuth client ID**)*:
+   - **Application type:** **Web application**.
    - **Authorized redirect URIs** — chọn **một** trong hai cách (không trộn lẫn):
      - **Cách A — Khuyên dùng khi demo cả Web Astral lẫn Swagger:**
        `http://127.0.0.1:8000/api/auth/google/callback`
@@ -151,7 +158,7 @@ Hệ thống chạy bình thường mọi chức năng lịch/ghi chú/nhóm khi
      - **Cách B — Redirect về trang frontend SPA:**
        `http://localhost:5173/sync` (hoặc `/profile`)
        *(Astral mở tab mới để xác thực và gửi kết quả về tab gốc qua `BroadcastChannel`, giữ nguyên phiên JWT trong bộ nhớ trên tab gốc. Nếu trình duyệt chặn tab mới, cho phép popup rồi thử lại.)*
-5. Sao chép **Client ID** và **Client Secret**.
+   - Bấm **Create**, rồi sao chép **Client ID** và **Client secret**.
 
 ### Bước 2 · Cấu hình `.env` ở thư mục gốc repo
 
@@ -324,6 +331,8 @@ Sau đó mở **Pull request** vào `main`. **Tuyệt đối không commit `.env
 | `POST /api/auth/login` trả `500` | Kiểm tra đã bỏ dấu `#` và điền `JWT_SECRET_KEY` (≥32 byte) trong `.env` chưa, sau đó khởi động lại `uvicorn`. |
 | `GET /api/auth/google/link` trả `500` | Thiếu một trong 4 biến `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_TOKEN_ENCRYPTION_KEY` (hoặc khóa Fernet sai định dạng). |
 | Google báo `redirect_uri_mismatch` | `GOOGLE_REDIRECT_URI` trong `.env` phải khớp từng ký tự với Authorized redirect URI trên Google Cloud Console. |
+| Google báo `403: access_denied` ("Ứng dụng chưa được xác minh") | Mở **Google Auth Platform → Audience → Test users**, bấm **+ Add users** để thêm địa chỉ Gmail đang đăng nhập thử. |
+| Không thấy nút **External** như hướng dẫn cũ | Google đã đổi sang **Google Auth Platform**: với project mới mở **Overview → Get started**; project đã tạo thì chỉnh trong mục **Audience**. |
 | `POST /api/sync/google` trả `502 LOI_GOOGLE` | Kiểm tra `GOOGLE_SYNC_ENABLED=true`, kết nối mạng tới Google, và tài khoản đã ở danh sách Test users trên Cloud Console chưa. |
 | Frontend báo lỗi CORS | Kiểm tra `CORS_ORIGINS` trong `.env` backend có chứa đúng origin frontend (VD: `http://localhost:5173`, `http://localhost:5175` khi chạy `e2e:live`). |
 | `POST /api/auth/register` trả `400` với email `.test` | Pydantic `EmailStr` từ chối TLD đặc biệt `.test`; hãy dùng email hợp lệ như `@example.com` hoặc Gmail thật. |
