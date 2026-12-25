@@ -1,36 +1,24 @@
-# Schedule Management
+# Schedule Management (Astral)
 
-Bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Nhóm mình làm lịch cá nhân, lịch nhóm, ghi chú công việc và đồng bộ với Google Calendar.
+Bài tập lớn môn Phát triển phần mềm hướng dịch vụ. Hệ thống quản lý lịch cá nhân, lịch nhóm, ghi chú công việc, phân quyền chọn lọc (Selective ACL) và đồng bộ hai chiều với Google Calendar.
 
-Backend đã có đủ **27/27 thao tác** (16 đường dẫn) cho tài khoản, liên kết Google, lịch/ghi chú cá nhân, quản lý nhóm, phân quyền Selective ACL và đồng bộ hai chiều với Google Calendar (`POST /api/sync/google`). **Lần đầu chạy, mọi người cứ kiểm tra [trang health](http://127.0.0.1:8000/health) trước.** Nếu thấy `{"status":"ok"}` thì server đã lên. Mở [Swagger](http://127.0.0.1:8000/docs) để thử các API.
+**Trạng thái hiện tại trên `main`:**
+- **Backend (`backend/`):** Hoàn thiện đủ **16 đường dẫn / 27 thao tác** (3 POST công khai, 24 thao tác Bearer JWT) bám sát đặc tả 2.3.2 — gồm tài khoản, liên kết Google OAuth (`API-04`), lịch & ghi chú cá nhân/nhóm, quản lý nhóm/thành viên/chia sẻ, Selective ACL (`API-08`) và đồng bộ hai chiều Google Calendar (`API-16`).
+- **Frontend Astral (`frontend/`):** Hoàn thiện **FE-0 → FE-7** (React + TypeScript + Vite + `fetch` chuẩn), hỗ trợ hai chế độ:
+  - **Dữ liệu mẫu (`VITE_DATA_SOURCE=mock`, mặc định):** Chạy ngay giao diện mà không cần bật backend hay DB.
+  - **Nối FastAPI thật (`VITE_DATA_SOURCE=api`):** Tích hợp đầy đủ 27/27 API, single-flight refresh token, giữ nguyên giao diện Astral V3.3.
 
-### Nếu đã cài bản trước
+**Kiểm tra nhanh khi server đã bật:** [Health](http://127.0.0.1:8000/health) (`{"status":"ok"}`) · [Swagger UI](http://127.0.0.1:8000/docs) · [OpenAPI JSON](http://127.0.0.1:8000/openapi.json) · [Frontend](http://localhost:5173)
 
-Giữ file `.env` của máy mình. Kiểm tra `API_PREFIX=/api` và thêm `JWT_SECRET_KEY` theo hướng dẫn bên dưới nếu còn thiếu. Cài lại thư viện và nâng DB thử bằng các lệnh sau. Ai đã có PostgreSQL thì bỏ qua dòng Docker.
+[Chạy lần đầu](#chạy-lần-đầu-trên-windows) · [Chạy Frontend Astral](#4-chạy-giao-diện-astral-frontend) · [Kết nối Google Calendar](#kết-nối-và-đồng-bộ-google-calendar) · [Những lần sau](#những-lần-sau) · [Bảng mã lỗi](#khi-api-báo-lỗi) · [Gửi code](#gửi-code-lên-github) · [Gỡ lỗi](#nếu-chạy-chưa-được)
 
-Nếu từng chạy bản thử có `AuthSessions` và `GoogleOAuthStates`, migration mới sẽ xóa hai bảng phiên tạm đó. Sao lưu dữ liệu cần giữ trước khi nâng cấp.
-
-```powershell
-docker compose up -d --wait db
-cd backend
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m pip check
-python -m alembic upgrade head
-python -m pytest -q
-```
-
-Nếu các lệnh đều chạy được thì sang luôn [bước 4](#4-bật-api).
-
-[Chạy lần đầu](#chạy-lần-đầu-trên-windows) · [Mở lại dự án](#những-lần-sau) · [Chia phần việc](#mỗi-người-bắt-đầu-từ-đâu) · [Gửi code](#gửi-code-lên-github) · [Gỡ lỗi](#nếu-chạy-chưa-được)
+---
 
 ## Chạy lần đầu trên Windows
 
-Mọi người cần **Git, Python 3.12 và Docker Desktop**. Ai đã có PostgreSQL thì có thể bỏ qua Docker và làm theo phần bên dưới. Các lệnh ở đây dùng PowerShell, mở trong VS Code cũng được.
+Yêu cầu: **Git, Python 3.12, Node.js (20+ / đã thử Node 24.19.0) và Docker Desktop** (hoặc PostgreSQL cài sẵn). Các lệnh bên dưới dùng PowerShell.
 
-### 1. Lấy code về máy
-
-Mở PowerShell ở thư mục muốn lưu bài rồi chạy lần lượt các lệnh dưới đây. Repo công khai nên ai cũng có thể tải code về. Để đẩy nhánh lên repo nhóm, mọi người nhớ nhận lời mời cộng tác trên GitHub.
+### 1. Lấy code và cấu hình `.env` backend
 
 ```powershell
 git clone https://github.com/kyzfreal/ScheduleManagement.git
@@ -39,153 +27,249 @@ python --version
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Nếu máy đã có thư mục dự án thì mở thẳng thư mục đó. Chỉ copy `.env.example` khi chưa có `.env` để tránh ghi đè cấu hình đang dùng.
+Tạo khóa JWT riêng (tối thiểu 32 byte) rồi dán vào dòng `JWT_SECRET_KEY=` trong `.env` (bỏ dấu `#` ở đầu dòng):
 
-**Để đăng nhập được**, chạy `python -c "import secrets; print(secrets.token_urlsafe(48))"` trên máy mình. Thêm dòng `JWT_SECRET_KEY=` vào `.env`, dán chuỗi vừa tạo sau dấu bằng và lưu lại. Mỗi máy dùng khóa riêng. Bộ test tự tạo khóa tạm.
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
 
-### 2. Chọn một cách chạy PostgreSQL
+> Lưu ý: Bộ `pytest` tự tạo khóa tạm khi chạy test, nhưng **khi bật server thật để đăng nhập từ UI hoặc Swagger thì bắt buộc phải có `JWT_SECRET_KEY` trong `.env`**.
 
-**Dùng Docker Desktop** là cách mình đã thử trên Windows. Mở Docker Desktop rồi sửa hai dòng trong file `.env` cạnh README.
+### 2. Chạy PostgreSQL
 
+**Cách 1 — Docker Desktop (khuyên dùng):** Mở Docker Desktop, sửa 2 dòng trong `.env`:
 - Điền mật khẩu tự đặt sau `POSTGRES_PASSWORD=`.
-- Thay chữ `CHANGE_ME` trong `DATABASE_URL` bằng **chính mật khẩu vừa điền**.
+- Thay `CHANGE_ME` trong `DATABASE_URL` bằng **chính mật khẩu đó**.
 
-Mỗi máy dùng mật khẩu riêng. Dùng một chuỗi dài gồm chữ và số cho dễ điền vào URL. Để nguyên các dòng còn lại, lưu file rồi chạy ở thư mục `ScheduleManagement`:
+Rồi chạy tại thư mục gốc `ScheduleManagement`:
 
 ```powershell
 docker compose up -d --wait db
 docker compose ps db
 ```
 
-Thấy `healthy` ở cột STATUS là sang bước 3 được rồi. Docker chỉ chạy PostgreSQL. Phần Python mình chạy trực tiếp trên máy để sửa code cho tiện.
+Thấy `healthy` ở cột `STATUS` là đạt.
 
 <details>
-<summary>Máy đã có PostgreSQL, mình muốn dùng luôn</summary>
+<summary>Cách 2 — Dùng PostgreSQL cài sẵn trên máy</summary>
 
-Tạo một database trống tên `schedule_acceptance`, dùng tài khoản có quyền tạo bảng trong database này. Trong `.env`, sửa `DATABASE_URL` cho khớp với tên đăng nhập, mật khẩu và cổng trên máy. Ví dụ nếu PostgreSQL chạy ở cổng 5432:
+Tạo database trống (ví dụ `schedule_acceptance`) và cập nhật `DATABASE_URL` trong `.env` khớp với user, mật khẩu và cổng:
 
 ```dotenv
 DATABASE_URL=postgresql+psycopg://ten_dang_nhap:mat_khau@127.0.0.1:5432/schedule_acceptance
 ```
 
-Nếu mật khẩu có ký tự đặc biệt như `@` hay `#`, nhớ mã hóa chúng trong URL. Bộ test có thử ghi và hoàn tác dữ liệu, nên dùng database riêng có đuôi `_acceptance`. Bỏ qua các lệnh `docker compose` trong hướng dẫn này.
+Nếu mật khẩu có ký tự đặc biệt (`@`, `#`, ...), nhớ URL-encode trước. Bỏ qua các lệnh `docker compose`.
 
 </details>
 
-### 3. Cài thư viện và kiểm tra kết nối
-
-Từ thư mục `ScheduleManagement`, chạy lần lượt các lệnh dưới đây. Nếu lệnh nào báo lỗi thì dừng ở đó để xem nguyên nhân, đừng chạy tiếp cả đoạn.
+### 3. Cài đặt Backend, nâng cấp DB và bật API
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-Khi thấy `(.venv)` ở đầu dòng là có thể cài thư viện. Nếu chưa chắc, chạy `python -c "import sys; print(sys.executable)"` và kiểm tra đường dẫn có kết thúc bằng `backend\.venv\Scripts\python.exe` không. Nếu PowerShell báo chặn script, xem [cách chạy dự phòng](#nếu-chạy-chưa-được) trước khi cài.
-
-```powershell
 python -m pip install -r requirements.txt
 python -m pip check
 python -m alembic upgrade head
 python -m pytest -q
 ```
 
-Sau khi nâng database, chạy `python -m alembic current` để xem revision đang dùng. Tại bản này, kết quả là `d746bc2e1420 (head)`. Trong database có `Users`, `Groups`, `GroupMembers`, `ScheduleEvents`, `WorkNotes`, `EventAllowedViewers` và `GoogleSyncLogs`. Bảng `alembic_version` chỉ dùng để theo dõi migration. Bộ test `tests/foundation` kiểm tra khung, còn `tests/test_db.py` kiểm tra bảng và DTO.
+Migration hiện tại là `d746bc2e1420 (head)` gồm 7 bảng nghiệp vụ: `Users`, `Groups`, `GroupMembers`, `ScheduleEvents`, `WorkNotes`, `EventAllowedViewers`, `GoogleSyncLogs` (cùng bảng theo dõi `alembic_version`).
 
-### 4. Bật API
-
-Vẫn ở cửa sổ PowerShell vừa chạy test, gõ:
+Khởi động FastAPI (chạy **1 worker** khi demo vì refresh session và OAuth `state` đang lưu trong RAM):
 
 ```powershell
 python -m uvicorn app.main:app --reload --no-access-log
 ```
 
-Giữ cửa sổ này mở trong lúc làm bài. Vào [health](http://127.0.0.1:8000/health) để kiểm tra server, [Swagger](http://127.0.0.1:8000/docs) để thử API khi đã ghép, hoặc [openapi.json](http://127.0.0.1:8000/openapi.json) để xem cấu trúc dữ liệu. Nếu chỉ mở `http://127.0.0.1:8000/` thì sẽ thấy 404 vì nhóm chưa tạo trang chủ.
+Mở [health](http://127.0.0.1:8000/health) để xác nhận `{"status":"ok"}`, hoặc [Swagger](http://127.0.0.1:8000/docs) để thử 27 API.
+
+### 4. Chạy giao diện Astral (`frontend/`)
+
+Mở một cửa sổ PowerShell mới tại thư mục gốc `ScheduleManagement`:
+
+```powershell
+cd frontend
+npm ci
+```
+
+- **Chế độ dữ liệu mẫu (không cần bật backend):**
+  Chạy thẳng `npm run dev` rồi mở `http://localhost:5173` (mặc định `VITE_DATA_SOURCE=mock`, tự vào tài khoản mẫu `101`, có `SampleSettings` để chuyển nhanh 101–104).
+
+- **Chế độ nối FastAPI thật (`VITE_DATA_SOURCE=api`):**
+  Tạo tệp `frontend/.env.local` (file này đã được `.gitignore`, **không commit lên Git**):
+
+  ```dotenv
+  VITE_DATA_SOURCE=api
+  VITE_API_BASE_URL=http://127.0.0.1:8000/api
+  ```
+
+  Đảm bảo backend đang chạy ở cổng `8000` (mặc định `CORS_ORIGINS` trong `.env` đã cho phép `http://localhost:5173`). Nếu dùng cổng frontend khác, thêm origin đó vào `CORS_ORIGINS` rồi khởi động lại `uvicorn`. Sau đó chạy:
+
+  ```powershell
+  npm run dev
+  ```
+
+  Mở `http://localhost:5173`: ứng dụng vào `/login`, không hiển thị dữ liệu mẫu, không tự fallback về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ nên tải lại toàn trang (`F5`) sẽ cần đăng nhập lại.
+
+Xem chi tiết phím tắt, kéo thả, chuyển cảnh và vị trí chỉnh CSS/theme trong [frontend/README.md](frontend/README.md).
+
+**Các lệnh kiểm thử frontend (chạy trong `frontend/`):**
+
+```powershell
+npm run check      # TypeScript + ESLint
+npm test           # Unit test (Vitest — 72/72)
+npm run build      # Build production
+npm run e2e        # Playwright Edge trên dữ liệu mẫu (64/64, cổng 5174)
+npm run e2e:live   # Playwright Edge nối FastAPI thật ở cổng 8000 (cần CORS gồm localhost:5175)
+```
+
+---
+
+## Kết nối và đồng bộ Google Calendar
+
+Hệ thống chạy bình thường mọi chức năng lịch/ghi chú/nhóm khi `GOOGLE_SYNC_ENABLED=false`. Để **liên kết và đồng bộ hai chiều thật với Google Calendar**, làm theo 3 bước sau:
+
+### Bước 1 · Tạo OAuth 2.0 Client trên Google Cloud Console
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com/), chọn hoặc tạo project.
+2. Mở **APIs & Services → Library**, tìm và bật **Google Calendar API**.
+3. Mở **APIs & Services → OAuth consent screen**:
+   - Chọn **External**, điền tên ứng dụng và email hỗ trợ.
+   - Ở mục **Scopes**, thêm đúng 3 scope backend yêu cầu:
+     - `openid`
+     - `email`
+     - `https://www.googleapis.com/auth/calendar`
+   - Ở mục **Test users**, thêm các địa chỉ Gmail sẽ dùng để thử nghiệm (khi app ở trạng thái Testing).
+4. Mở **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized redirect URIs** — chọn **một** trong hai cách (không trộn lẫn):
+     - **Cách A — Khuyên dùng khi demo cả Web Astral lẫn Swagger:**
+       `http://127.0.0.1:8000/api/auth/google/callback`
+       *(Backend tự đổi mã OAuth. Trên Astral UI, bấm **Liên kết Google** sẽ mở tab mới nên giữ nguyên được phiên JWT trên tab chính; hoàn tất xong quay lại bấm **Kiểm tra lại trạng thái**.)*
+     - **Cách B — Redirect về trang frontend SPA:**
+       `http://localhost:5173/sync`
+       *(Dùng khi muốn tự gửi `POST /api/auth/google/link` từ frontend hoặc client bên ngoài. Lưu ý: vì token JWT của web hiện giữ trong bộ nhớ, full-page redirect trên cùng tab sẽ làm mất phiên đăng nhập nếu chưa bổ sung HttpOnly cookie.)*
+5. Sao chép **Client ID** và **Client Secret**.
+
+### Bước 2 · Cấu hình `.env` ở thư mục gốc repo
+
+Sinh khóa mã hóa Fernet một lần (giữ cố định khóa này để giải mã các refresh token đã lưu trong DB):
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Mở `.env` ở thư mục gốc `ScheduleManagement`, bỏ dấu `#` và điền đủ **5 biến**:
+
+```dotenv
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret
+GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/api/auth/google/callback
+GOOGLE_TOKEN_ENCRYPTION_KEY=chuoi-fernet-vua-sinh
+GOOGLE_SYNC_ENABLED=true
+```
+
+> **Quan trọng:** `GOOGLE_REDIRECT_URI` phải khớp **từng ký tự** (kể cả `127.0.0.1` vs `localhost`, `http`, cổng, đường dẫn) với Authorized redirect URI đã đăng ký trên Google Cloud Console. Khởi động lại `uvicorn` (giữ **1 worker**) sau khi sửa `.env`. Không bao giờ commit `.env`, client secret hoặc khóa Fernet lên GitHub.
+
+### Bước 3 · Liên kết và đồng bộ
+
+**Từ giao diện Astral (`/profile` hoặc `/sync`, khi `VITE_DATA_SOURCE=api`):**
+1. Đăng nhập tài khoản cá nhân → vào **Hồ sơ** hoặc **Đồng bộ**.
+2. Bấm **Liên kết Google** → xác thực bằng Gmail đã thêm vào Test users và cấp quyền.
+   - Với **Cách A**: tab mới hiển thị `{"status":"linked"}`, quay lại tab Astral bấm **Kiểm tra lại trạng thái** → thấy email Google đã liên kết.
+   - Với **Cách B**: ứng dụng nhận `?code=...&state=...` và gọi `POST /api/auth/google/link` đúng 1 lần.
+3. Tại `/sync`, chọn lịch (**Cá nhân** hoặc **Nhóm** bạn làm trưởng nhóm) rồi bấm **Đồng bộ ngay** (`POST /api/sync/google` với `huongDongBo: "HaiChieu"`). Sau khi xong, hệ thống hiện số lượng `Đẩy lên`, `Kéo về`, `Lỗi`, `Chờ đối soát` và tải lại trạng thái từng sự kiện (`NoiBo`, `ChoDongBo`, `DaDongBo`, `LoiDongBo`, `ChoDoiSoat`).
+4. Khi muốn ngắt kết nối: bấm **Hủy liên kết** (`DELETE /api/auth/google/link` → `204`).
+
+**Từ Swagger (`http://127.0.0.1:8000/docs`):**
+1. Đăng nhập qua `POST /api/auth/login` → dán `accessToken` vào nút **Authorize**.
+2. Gọi `GET /api/auth/google/link` → mở `url` trả về trên trình duyệt để cấp quyền (nếu dùng Cách A, backend tự đổi mã xong kiểm tra lại bằng `GET /api/users/me` thấy `daLienKetGoogle: true`).
+3. Gọi `POST /api/sync/google` với body:
+   ```json
+   {
+     "huongDongBo": "HaiChieu",
+     "maNhom": null
+   }
+   ```
+   *(Thay `maNhom` bằng ID nhóm nếu đồng bộ lịch nhóm — chỉ trưởng nhóm được phép gọi.)*
+
+**Lưu ý nghiệp vụ đồng bộ:**
+- Chưa liên kết Google mà gọi đồng bộ sẽ trả `409 CHUA_LIEN_KET_GOOGLE`.
+- Nếu Google lỗi tạm thời hoặc `GOOGLE_SYNC_ENABLED=false`, API trả `502 LOI_GOOGLE` nhưng **dữ liệu lịch nội bộ vẫn được giữ nguyên** (`ChoDongBo` / `LoiDongBo`) để thử lại.
+- Sự kiện cả ngày trong app tính **bao gồm ngày cuối** (VD: `2026-12-21` → `2026-12-21`). Khi đẩy lên Google, adapter tự cộng 1 ngày cho `end.date` (`2026-12-22`), và tự trừ 1 ngày khi kéo về.
+- `GOOGLE_SERVICE_ACCOUNT_FILE` là tùy chọn riêng cho lịch đã cấp quyền tường minh cho Service Account; lịch cá nhân dùng OAuth của từng người dùng, không tự chuyển sang Service Account.
+
+---
 
 ## Những lần sau
 
-Mở PowerShell ở thư mục có file `compose.yaml`. Mỗi lần mở terminal mới, chỉ cần kích hoạt lại môi trường đã tạo. Nếu dùng PostgreSQL cài sẵn thì bỏ qua lệnh Docker.
-
 ```powershell
+# Terminal 1 — DB & Backend
 docker compose up -d --wait db
 cd backend
 .\.venv\Scripts\Activate.ps1
 python -m uvicorn app.main:app --reload --no-access-log
+
+# Terminal 2 — Frontend
+cd frontend
+npm run dev
 ```
 
-Nếu vừa kéo code mới có thay đổi `requirements.txt` hoặc thư mục `migrations/versions`, chạy hai lệnh sau trong `backend` trước khi bật API:
+Nếu vừa kéo code mới có thay đổi `requirements.txt`, `migrations/versions/` hoặc `frontend/package-lock.json`:
+- Trong `backend`: `python -m pip install -r requirements.txt` và `python -m alembic upgrade head`.
+- Trong `frontend`: `npm ci`.
 
-```powershell
-python -m pip install -r requirements.txt
-python -m alembic upgrade head
+Tắt bằng **Ctrl+C**, thoát venv bằng `deactivate`, dừng DB bằng `docker compose stop db`.
+
+---
+
+## Cấu trúc dự án & phân công
+
+```text
+ScheduleManagement/
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/          # Router: auth, personal (events/notes), groups, sync
+│   │   ├── core/            # config, database, dependencies (JWT CurrentUser)
+│   │   ├── models/          # 7 bảng SQLAlchemy + enums
+│   │   ├── schemas/         # Pydantic DTO camelCase (ProblemDetails, ...)
+│   │   └── services/
+│   │       ├── utility/     # UTL-01..06 (errors, date_time, google_calendar_adapter, ...)
+│   │       ├── entity/      # ENT-01..07 (1 bảng / file, không commit)
+│   │       └── task/        # TSK-01..10 (nghiệp vụ, ACL, sync, transaction)
+│   ├── migrations/          # Alembic (head: d746bc2e1420)
+│   └── tests/               # 149 unit & integration tests (pytest)
+├── frontend/
+│   ├── src/
+│   │   ├── components/      # ui/, layout/, astral/
+│   │   ├── features/        # auth, calendar, events, groups, notes, profile, sync
+│   │   ├── pages/           # Calendar, Login, Register, Profile, Notes, Groups, Sync
+│   │   ├── services/        # http.ts (fetch + single-flight refresh) & 6 API services
+│   │   ├── mocks/           # Dữ liệu mẫu M0–M5 cho chế độ VITE_DATA_SOURCE=mock
+│   │   ├── styles/          # themes (light/dark), dimensions, typography, motion
+│   │   └── types/           # DTO khớp OpenAPI backend
+│   ├── tests/               # Vitest (72 tests)
+│   └── e2e/                 # Playwright Edge mock (64 tests) & e2e/live/ (FastAPI thật)
+├── compose.yaml             # PostgreSQL 16 local (cổng 55432)
+└── .env.example             # Mẫu biến môi trường backend
 ```
 
-Làm xong bấm **Ctrl+C** để tắt API, rồi gõ `deactivate` để thoát môi trường ảo. Nếu dùng Docker, quay lại thư mục gốc bằng `cd ..` rồi chạy `docker compose stop db`. Dữ liệu vẫn còn cho lần sau.
-
-## Mỗi người bắt đầu từ đâu?
-
-| Phần | Chỗ cần xem trước |
+| Phần | Đầu mối & tệp chính |
 |---|---|
-| Khánh · 4.1 và 4.5 | [Router chung](backend/app/api/v1/router.py) và [các tầng dịch vụ](backend/app/services). Mình phụ trách khung, nhóm, lịch nhóm và phân quyền. |
-| Thanh Hiếu · 4.2 | Dùng lại `Base` trong [database.py](backend/app/core/database.py). Viết model ở [models](backend/app/models), DTO ở [schemas](backend/app/schemas). Nhớ import model trong [models/__init__.py](backend/app/models/__init__.py) để Alembic nhận ra bảng mới. |
-| Duy · 4.3 và 4.4 | Xem xác thực JWT tại [get_current_user](backend/app/core/dependencies.py). Phần sự kiện và ghi chú cá nhân dùng chung đường dẫn với lịch nhóm, hai đứa mình thống nhất trước khi thêm router nhé. |
-| Bá Hiếu · 4.6 | Đặt phần kết nối Google Calendar ở [utility](backend/app/services/utility). Để ý quy ước ngày kết thúc và lúc gửi lịch giới hạn ở dưới. |
-| Khánh · giao diện chính | Mở [Swagger](http://127.0.0.1:8000/docs) để xem API đã ghép. Frontend đang được phép gọi từ `http://localhost:5173`. Nếu dùng cổng khác, thêm địa chỉ vào `CORS_ORIGINS` trong `.env` rồi khởi động lại API. |
+| 4.1 & 4.5 (Khung, Nhóm, Lịch nhóm, ACL) | Khánh — [router.py](backend/app/api/v1/router.py), [groups.py](backend/app/api/v1/groups.py), [task/groups.py](backend/app/services/task/groups.py), [task/group_schedule.py](backend/app/services/task/group_schedule.py) |
+| 4.2 (Models, Schemas, DB) | Thanh Hiếu — [models/](backend/app/models), [schemas/](backend/app/schemas) |
+| 4.3 & 4.4 (Auth, JWT, Lịch/Ghi chú cá nhân) | Duy — [api/v1/auth.py](backend/app/api/v1/auth.py), [api/v1/personal.py](backend/app/api/v1/personal.py), [dependencies.py](backend/app/core/dependencies.py) |
+| 4.6 (Google Calendar Adapter & `API-16`) | Bá Hiếu & Khánh — [google_calendar_adapter.py](backend/app/services/utility/google_calendar_adapter.py), [task/sync.py](backend/app/services/task/sync.py), [api/v1/sync.py](backend/app/api/v1/sync.py) |
+| Frontend Astral (FE-0 → FE-7) | Khánh — [frontend/README.md](frontend/README.md), [services/http.ts](frontend/src/services/http.ts) |
 
-### Thử đăng nhập và lịch cá nhân
+---
 
-Mở Swagger và tạo tài khoản qua `POST /api/auth/register` với `email`, `hoTen`, `matKhau`. Đăng nhập qua `POST /api/auth/login`. Trong **Authorize**, dán `accessToken`. Dùng `GET /api/users/me` để xem tên mình. Khi cập nhật qua PUT, nhớ gửi `hoTen`. Nếu đổi mật khẩu thì gửi cả `matKhauCu` và `matKhauMoi`.
+## Khi API báo lỗi
 
-Khi hết hạn, gửi `refreshToken` đến `POST /api/auth/refresh` và lưu cả hai token mới. Đổi mật khẩu sẽ thu hồi các phiên refresh cũ. Chạy một worker khi demo vì phiên refresh và state OAuth nằm trong RAM, tối đa lần lượt 30 ngày và 10 phút. Khởi động lại server thì đăng nhập lại.
-
-Thử tạo sự kiện qua `POST /api/events` với nội dung sau.
-
-```json
-{
-  "tieuDe": "Họp nhóm",
-  "ngayBatDau": "2026-12-31",
-  "ngayKetThuc": "2027-01-01",
-  "muiGio": "Asia/Ho_Chi_Minh"
-}
-```
-
-- Cả hai ngày đều có sự kiện. Với lịch có giờ, thay hai trường ngày bằng `gioBatDau` và `gioKetThuc` có múi giờ.
-- `GET /api/events` nhận `from` và `to`. Ví dụ để lấy tháng 12, nhập `2026-12-01T00:00:00+07:00` và `2027-01-01T00:00:00+07:00`. Mốc cuối là đầu kỳ kế tiếp.
-- `PUT /api/events/{maSuKien}` cần `tieuDe` và đúng một cặp thời gian, kể cả khi chỉ sửa tên. Có thể dùng lại ví dụ trên. Bỏ qua `muiGio` hoặc `moTa` để giữ giá trị hiện tại. Gửi `"moTa": null` để xóa mô tả. Không gửi `maNhom` khi sửa.
-- `POST /api/notes` nhận `noiDung` và `maSuKien` nếu cần gắn ghi chú với sự kiện. Sửa ghi chú qua `PUT /api/notes/{maGhiChu}`. Khi xóa sự kiện, ứng dụng đánh dấu đã xóa và xóa các ghi chú đi kèm.
-
-### Nếu cần thử Google
-
-Phần lịch cá nhân và bộ test chạy được khi `GOOGLE_SYNC_ENABLED=false`. Để thử liên kết, cấu hình `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` và `GOOGLE_TOKEN_ENCRYPTION_KEY` trong `.env`. Tạo khóa mã hóa một lần bằng `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Giữ khóa đó để đọc lại token đã lưu.
-
-Đăng ký đúng redirect URI trong Google Cloud. Sau khi gọi `GET /api/auth/google/link`, mở URL trả về và chọn **một** cách nhận kết quả theo cấu hình.
-
-- Khi web nhận callback, web gửi `authorizationCode`, `redirectUri` và `state` tới `POST /api/auth/google/link` kèm Bearer. Giao diện nhận callback sẽ được ghép sau.
-- Khi thử riêng backend, dùng `http://127.0.0.1:8000/api/auth/google/callback` làm redirect URI. Backend tự đổi mã. Mở lại `GET /api/users/me` để kiểm tra `daLienKetGoogle`. Không POST lại mã này.
-
-`DELETE /api/auth/google/link` xóa liên kết trên ứng dụng. Khi cần dùng adapter, bật `GOOGLE_SYNC_ENABLED=true`. Hàm [personal_calendar](backend/app/services/task/google_oauth.py) lấy mã lịch và tạo client OAuth cho người đang đăng nhập. Task lấy ID người gọi từ `CurrentUser` và kết thúc giao dịch SQL trước khi gọi mạng. Không dùng lại client giữa hai người.
-
-[Adapter Google](backend/app/services/utility/google_calendar_adapter.py) có hàm riêng `get_service_account_adapter()` cho lịch đã cấp quyền tường minh. Lịch cá nhân không tự chuyển sang Service Account. Khi PATCH, bỏ qua `mo_ta` nếu muốn giữ mô tả cũ, truyền `None` nếu muốn xóa. Khi đọc tăng dần, giữ cùng giá trị `single_events` với lượt đầu.
-
-Nhánh này chưa có `POST /api/sync/google` hay nghiệp vụ nhóm 4.5. Việc liên kết tài khoản chưa tự đẩy sự kiện lên Google. Test mô phỏng phản hồi Google.
-
-### Quy ước khi ghép thêm API
-
-- **Thêm API** — [main.py](backend/app/main.py) đã gắn `/api`. Ví dụ muốn có `/api/groups` thì chỉ khai báo `/groups` rồi đăng ký router ở [api/v1/router.py](backend/app/api/v1/router.py). Xem [ví dụ khai báo Swagger](backend/tests/foundation/test_http.py) cho Bearer, `x-task-service`, `x-use-case`, `x-erd-column` và lỗi 422. Router `_test` chỉ dùng khi chạy test.
-- **Trả lỗi** — Dùng `AppError` và `error_responses` trong `services/utility/errors.py`. Lỗi trả về ProblemDetails với `maLoi`; lỗi dữ liệu sai định dạng là 400, vi phạm quy tắc nghiệp vụ là 422.
-- **Đọc và ghi dữ liệu** — Router viết bằng `def`, lấy Session qua `Depends(get_db)`. Mỗi Entity làm việc với một bảng và chỉ `flush()` khi cần. Task điều phối, `commit()` hoặc `rollback()`. Gọi Google sau khi kết thúc giao dịch SQL. Xem [ví dụ rollback](backend/tests/foundation/test_database.py).
-- **Đặt tên** — Python dùng snake_case tiếng Việt, JSON dùng camelCase theo `app/schemas`; ví dụ `ma_nguoi_tao` tương ứng `maNguoiTao`.
-- **Lịch cả ngày** — App tính cả ngày cuối. Nếu chỉ họp ngày 21/12 thì app lưu 21/12 đến 21/12. Khi gửi sang Google, adapter đổi ngày kết thúc thành 22/12. Khi đọc về thì trừ lại một ngày.
-- **Lịch nhóm** — Phần phân quyền và sự kiện `GioiHan` cần ghép với mục 4.5 trước khi xử lý hoặc gửi sang Google.
-
-- **Ngày giờ** — Task tạo và sửa sự kiện dùng [`check_time_order`](backend/app/services/utility/date_time.py); ngày cuối của sự kiện cả ngày được tính bao gồm.
-
-### Khi API báo lỗi
-
-Trong Task, có thể dùng `raise AppError("KHONG_PHAI_TRUONG_NHOM")`. Ở router khai báo `responses=error_responses(400, 401, 403)` theo các tình huống thực tế. Hai hàm nằm trong [UTL-06](backend/app/services/utility/errors.py). Nếu thao tác có lỗi nghiệp vụ, thêm 422 vào danh sách.
-
-Các chỗ đang gọi `AppError(403)` vẫn chạy và trả mã chung `KHONG_DU_QUYEN`. Nếu biết nguyên nhân thì truyền mã cụ thể để giao diện báo đúng lỗi. Frontend đọc `maLoi` trong `application/problem+json`. Ví dụ khi người gọi đã đăng nhập nhưng thao tác chỉ dành cho trưởng nhóm, server trả HTTP 403 với nội dung sau.
+Mọi lỗi trả về `application/problem+json` theo chuẩn `ProblemDetails` với trường `maLoi` từ [UTL-06](backend/app/services/utility/errors.py):
 
 ```json
 {
@@ -197,76 +281,53 @@ Các chỗ đang gọi `AppError(403)` vẫn chạy và trả mã chung `KHONG_D
 }
 ```
 
-| HTTP | Khi nào gặp | Mã nhóm đang dùng |
+| HTTP | Khi nào gặp | `maLoi` nhóm đang dùng |
 |---|---|---|
 | 400 | Thiếu trường, ID sai kiểu, trộn ngày và giờ | `DU_LIEU_KHONG_HOP_LE` |
-| 401 | Thiếu token hoặc token không hợp lệ | `CHUA_XAC_THUC` |
-| 403 | Thiếu quyền chung hoặc cần quyền trưởng nhóm | `KHONG_DU_QUYEN`, `KHONG_PHAI_TRUONG_NHOM` |
+| 401 | Thiếu token hoặc token không hợp lệ/hết hạn | `CHUA_XAC_THUC` |
+| 403 | Thiếu quyền xem hoặc không phải trưởng nhóm | `KHONG_DU_QUYEN`, `KHONG_PHAI_TRUONG_NHOM` |
 | 404 | Không tìm thấy hoặc sự kiện đã xóa mềm | `KHONG_TIM_THAY` |
 | 409 | Xung đột dữ liệu hoặc trạng thái | `XUNG_DOT_DU_LIEU`, `EMAIL_DA_TON_TAI`, `CHUA_LIEN_KET_GOOGLE`, `THANH_VIEN_DA_TON_TAI`, `KHONG_THE_XOA_TRUONG_NHOM` |
-| 422 | Sai nghiệp vụ, ví dụ kết thúc trước khi bắt đầu | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE`, `NGUOI_XEM_KHONG_THUOC_NHOM`, `KHONG_PHAI_SU_KIEN_NHOM` |
-| 500 | Lỗi xử lý ngoài dự kiến | `LOI_HE_THONG` |
-| 502 | Google không phản hồi khi đồng bộ | `LOI_GOOGLE` |
+| 422 | Vi phạm nghiệp vụ (VD: giờ kết thúc ≤ giờ bắt đầu) | `VI_PHAM_NGHIEP_VU`, `THU_TU_THOI_GIAN_KHONG_HOP_LE`, `NGUOI_XEM_KHONG_THUOC_NHOM`, `KHONG_PHAI_SU_KIEN_NHOM` |
+| 500 | Lỗi xử lý ngoài dự kiến / thiếu cấu hình server | `LOI_HE_THONG` |
+| 502 | Google không phản hồi hoặc `GOOGLE_SYNC_ENABLED=false` | `LOI_GOOGLE` |
 
-**Quy ước phân tách `403` và `404`:** Tài nguyên không tồn tại hoặc sự kiện đã xóa mềm trả `404 KHONG_TIM_THAY`. Tài nguyên đang tồn tại nhưng người gọi không có quyền xem hoặc không phải trưởng nhóm trả `403` với `KHONG_DU_QUYEN` hoặc `KHONG_PHAI_TRUONG_NHOM` (thống nhất trên cả nhánh cá nhân 4.4 và nhánh nhóm 4.5).
+**Quy ước phân tách `403` và `404`:** Tài nguyên không tồn tại hoặc sự kiện đã xóa mềm trả `404 KHONG_TIM_THAY`. Tài nguyên đang tồn tại nhưng người gọi không có quyền xem hoặc không phải trưởng nhóm trả `403` với `KHONG_DU_QUYEN` hoặc `KHONG_PHAI_TRUONG_NHOM`.
 
-Nếu đã lưu sự kiện rồi mới gặp lỗi Google, giữ sự kiện với trạng thái `ChoDongBo` hoặc `LoiDongBo` để thử lại. Khi cần thêm nguyên nhân lỗi, thêm vào bảng mã của UTL-06 và báo cho người làm giao diện.
+**Quy ước thời gian:** `GET /api/events` nhận `from` và `to` dạng RFC 3339 có offset (URL-encode dấu `+` thành `%2B`). Không truyền `maNhom` chỉ trả lịch cá nhân; truyền `maNhom` trả lịch nhóm theo quyền ACL. `PUT /api/events/{maSuKien}` luôn cần `tieuDe` và đúng một cặp thời gian; bỏ qua `muiGio`/`moTa` để giữ giá trị cũ, gửi `"moTa": null` để xóa mô tả. Các thao tác `DELETE` trả `204 No Content` (không có body JSON).
 
-<details>
-<summary>Lệnh tạo migration cho người đang sửa model</summary>
-
-Chạy trong `backend` sau khi đã đăng ký model. Đọc lại file mới trong `migrations/versions` trước khi nâng cấp database. Ai chỉ kéo code về chạy thì dùng `upgrade head` là đủ.
-
-```powershell
-.\.venv\Scripts\Activate.ps1
-python -m alembic revision --autogenerate -m "describe model change"
-python -m alembic upgrade head
-python -m alembic current
-python -m alembic heads
-python -m alembic check
-```
-
-</details>
+---
 
 ## Gửi code lên GitHub
-
-Mỗi người làm trên một nhánh riêng để lúc ghép dễ xem phần nào thay đổi. Ví dụ khi bắt đầu phần nhóm, mình chạy từ thư mục gốc lúc đã lưu hết việc đang làm:
 
 ```powershell
 git switch main
 git pull --ff-only
-git switch -c khanh/lich-nhom
-```
-
-Mọi người thay `khanh/lich-nhom` bằng tên nhánh của mình. Chỉ dùng `-c` khi tạo nhánh lần đầu. Trước khi đẩy code, chạy lại test trong `backend` và kiểm tra những file sắp gửi.
-
-```powershell
-cd backend
-.\.venv\Scripts\Activate.ps1
-python -m pytest -q
-cd ..
+git switch -c ten-ban/mo-ta-ngan
+# ... chỉnh sửa và chạy test backend/frontend ...
 git status --short
-git add -p
-git diff --cached
-git commit -m "Thêm phần xem lịch nhóm"
+git add <duong-dan-file>
+git commit -m "Mô tả thay đổi ngắn gọn"
 git push -u origin HEAD
 ```
 
-`git add -p` cho phép chọn từng đoạn đã sửa. Với file mới, dùng thêm `git add đường-dẫn-file`. Đổi lời nhắn commit cho đúng phần vừa làm, rồi lên GitHub mở **Pull request** vào `main`. Nhớ ghi ngắn gọn đã sửa gì và cách chạy thử để người xem đỡ phải đoán.
+Sau đó mở **Pull request** vào `main`. **Tuyệt đối không commit `.env`, `frontend/.env.local`, mật khẩu, token hay file khóa Google lên GitHub.**
 
-**Đừng đẩy `.env`, mật khẩu, token hay file khóa Google lên GitHub.** Nếu cần thêm biến cấu hình, ghi tên biến và giá trị mẫu vào `.env.example`.
+---
 
 ## Nếu chạy chưa được
 
-**Nếu PowerShell báo `running scripts is disabled`**, cứ ở trong thư mục `backend` và thay `python` ở đầu mỗi lệnh bằng `.\.venv\Scripts\python.exe`. Ví dụ, để cài thư viện, chạy `.\.venv\Scripts\python.exe -m pip install -r requirements.txt`. Cách này vẫn dùng đúng môi trường của dự án và không cần đổi chính sách chạy script trên máy.
+**Nếu PowerShell báo `running scripts is disabled`:** Thay `python` bằng `.\.venv\Scripts\python.exe` ngay trong thư mục `backend`.
 
-| Lỗi gặp phải | Thử kiểm tra |
+| Lỗi gặp phải | Cách kiểm tra |
 |---|---|
-| Tải code được nhưng khi push lại báo lỗi 403 | Kiểm tra xem Git đang dùng đúng tài khoản đã nhận lời mời cộng tác chưa. |
-| Đã cài thư viện nhưng vẫn báo `ModuleNotFoundError` | Kiểm tra terminal hiện tại đã kích hoạt `.venv` chưa. Trong `backend`, chạy `.\.venv\Scripts\Activate.ps1` rồi thử lại. |
-| Docker báo cổng 55432 đã được dùng | Đổi cả `POSTGRES_PORT` và cổng trong `DATABASE_URL` sang cùng một số, rồi chạy lại Compose. |
-| PostgreSQL báo sai mật khẩu | Kiểm tra hai chỗ điền mật khẩu trong `.env`. Nếu đã tạo DB từ trước, đổi file `.env` không tự đổi mật khẩu trong DB. Đừng xóa volume nếu còn cần dữ liệu. |
-| Swagger trắng nhưng health vẫn chạy | Kiểm tra mạng vì Swagger tải giao diện từ CDN. Thử mở `/openapi.json` để kiểm tra riêng API. |
-| Test báo cảnh báo HTTPX | Với phiên bản hiện tại, Starlette có một cảnh báo về TestClient. Xem dòng tổng kết cuối để phân biệt cảnh báo với test bị lỗi. |
-
-Nếu vẫn vướng, gửi lên nhóm **lệnh vừa chạy, thư mục đang đứng và vài dòng lỗi cuối**. Nhớ che mật khẩu hoặc token trước khi chụp màn hình.
+| `POST /api/auth/login` trả `500` | Kiểm tra đã bỏ dấu `#` và điền `JWT_SECRET_KEY` (≥32 byte) trong `.env` chưa, sau đó khởi động lại `uvicorn`. |
+| `GET /api/auth/google/link` trả `500` | Thiếu một trong 4 biến `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `GOOGLE_TOKEN_ENCRYPTION_KEY` (hoặc khóa Fernet sai định dạng). |
+| Google báo `redirect_uri_mismatch` | `GOOGLE_REDIRECT_URI` trong `.env` phải khớp từng ký tự với Authorized redirect URI trên Google Cloud Console. |
+| `POST /api/sync/google` trả `502 LOI_GOOGLE` | Kiểm tra `GOOGLE_SYNC_ENABLED=true`, kết nối mạng tới Google, và tài khoản đã ở danh sách Test users trên Cloud Console chưa. |
+| Frontend báo lỗi CORS | Kiểm tra `CORS_ORIGINS` trong `.env` backend có chứa đúng origin frontend (VD: `http://localhost:5173`, `http://localhost:5175` khi chạy `e2e:live`). |
+| `POST /api/auth/register` trả `400` với email `.test` | Pydantic `EmailStr` từ chối TLD đặc biệt `.test`; hãy dùng email hợp lệ như `@example.com` hoặc Gmail thật. |
+| Frontend vẫn hiện "Dữ liệu mẫu" | Kiểm tra `frontend/.env.local` có `VITE_DATA_SOURCE=api` chưa, rồi khởi động lại `npm run dev`. |
+| Docker báo cổng `55432` đã được dùng | Đổi cả `POSTGRES_PORT` và cổng trong `DATABASE_URL` sang cùng một số, rồi chạy lại `docker compose up -d --wait db`. |
+| PostgreSQL báo sai mật khẩu | Kiểm tra hai chỗ điền mật khẩu trong `.env`. Đừng xóa volume nếu còn dữ liệu cần giữ. |
+| Test backend báo `StarletteDeprecationWarning` | Đây chỉ là cảnh báo tương thích sẵn có giữa `starlette.testclient` và `httpx`, không phải lỗi. |
