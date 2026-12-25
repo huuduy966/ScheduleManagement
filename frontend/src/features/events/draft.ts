@@ -1,4 +1,5 @@
 import { dayKey, nextDay, zone, midnight } from '../calendar/calendarDates'
+import { scheduleValue, type ScheduleKind } from '../calendar/scheduleValues'
 import { clock } from '../calendar/useCalendar'
 import type { CalendarItem } from '../calendar/calendarLayout'
 import type { EventDto } from '../../types/event'
@@ -24,6 +25,17 @@ export function initialDraft(slot: Slot, item?: CalendarItem) {
   }
 }
 export type FormState = ReturnType<typeof initialDraft>
+type ScheduleKey = 'ngayBatDau' | 'ngayKetThuc' | 'gioBatDau' | 'gioKetThuc'
+
+function requiredValue(form: FormState, key: ScheduleKey, kind: ScheduleKind) {
+  const value = scheduleValue(form[key], kind)
+  if (!value) {
+    const hint = kind === 'date' ? 'Chọn ngày hợp lệ cho sự kiện.' : 'Nhập giờ hợp lệ cho sự kiện.'
+    throw problem(400, hint, key)
+  }
+  return value
+}
+
 export function toDraft(f: FormState, old?: CalendarItem) {
   const body: EventDraft = {
     tieuDe: f.tieuDe,
@@ -33,23 +45,23 @@ export function toDraft(f: FormState, old?: CalendarItem) {
   }
   if (f.moTa !== (old?.moTa ?? '')) body.moTa = f.moTa || null
   if (f.muiGio.trim() !== (old?.muiGio ?? zone)) body.muiGio = f.muiGio.trim() || zone
-  for (const k of ['ngayBatDau', 'ngayKetThuc'] as const)
-    if (!f[k]) throw problem(400, 'Chọn ngày cho sự kiện.', k)
+  const start = requiredValue(f, 'ngayBatDau', 'date')
+  const end = requiredValue(f, 'ngayKetThuc', 'date')
   if (f.allDay) {
-    body.ngayBatDau = f.ngayBatDau
-    body.ngayKetThuc = f.ngayKetThuc
+    body.ngayBatDau = start
+    body.ngayKetThuc = end
   } else {
-    for (const k of ['gioBatDau', 'gioKetThuc'] as const)
-      if (!f[k]) throw problem(400, 'Nhập giờ cho sự kiện.', k)
+    const startTime = requiredValue(f, 'gioBatDau', 'time')
+    const endTime = requiredValue(f, 'gioKetThuc', 'time')
     // Người dùng nhập giờ theo lưới GMT+7. Giữ cả giây gốc khi chỉ sửa nội dung.
     body.gioBatDau =
-      old?.gioBatDau && old.from === f.ngayBatDau && clock(old.start) === f.gioBatDau
+      old?.gioBatDau && old.from === start && clock(old.start) === startTime
         ? old.gioBatDau
-        : f.ngayBatDau + 'T' + f.gioBatDau + ':00+07:00'
+        : start + 'T' + startTime + ':00+07:00'
     body.gioKetThuc =
-      old?.gioKetThuc && old.to === f.ngayKetThuc && clock(old.end) === f.gioKetThuc
+      old?.gioKetThuc && old.to === end && clock(old.end) === endTime
         ? old.gioKetThuc
-        : f.ngayKetThuc + 'T' + f.gioKetThuc + ':00+07:00'
+        : end + 'T' + endTime + ':00+07:00'
   }
   return body
 }

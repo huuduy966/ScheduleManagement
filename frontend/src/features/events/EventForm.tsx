@@ -3,6 +3,8 @@ import type { Calendar } from '../calendar/useCalendar'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Checkbox, Input, Select } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
+import { ScheduleField } from '../calendar/ScheduleField'
+import { scheduleValue } from '../calendar/scheduleValues'
 import { isProblem, message, type EventService } from '../../services/eventService'
 import type { CalendarItem } from '../calendar/calendarLayout'
 import type { GroupMemberDto } from '../../types/group'
@@ -138,24 +140,35 @@ export function EventForm({
       setBusy(false)
     }
   }
-  function bind(
+  function field(
     key: 'tieuDe' | 'ngayBatDau' | 'ngayKetThuc' | 'gioBatDau' | 'gioKetThuc' | 'muiGio',
   ) {
     return {
       name: key,
       value: form[key],
       error: error?.field === key ? error.text : undefined,
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value
+      onChange: (value: string) => {
         setError(undefined)
-        setForm({
-          ...form,
-          [key]: value,
-          ...(key === 'ngayBatDau' && form.ngayBatDau === form.ngayKetThuc
-            ? { ngayKetThuc: value }
-            : {}),
+        setForm((current) => {
+          if (key !== 'ngayBatDau') return { ...current, [key]: value }
+          const start = scheduleValue(current.ngayBatDau, 'date')
+          const sameDay =
+            current.ngayBatDau === current.ngayKetThuc ||
+            (start !== undefined && start === scheduleValue(current.ngayKetThuc, 'date'))
+          return {
+            ...current,
+            ngayBatDau: value,
+            ngayKetThuc: sameDay ? value : current.ngayKetThuc,
+          }
         })
       },
+    }
+  }
+  function bind(key: 'tieuDe' | 'muiGio') {
+    const input = field(key)
+    return {
+      ...input,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => input.onChange(event.target.value),
     }
   }
   return (
@@ -179,13 +192,13 @@ export function EventForm({
             <small>{form.allDay ? 'Tính cả ngày cuối' : 'Giờ Việt Nam · GMT+7'}</small>
           </div>
           <div className={css.pair}>
-            <Input label="Ngày bắt đầu" type="date" {...bind('ngayBatDau')} />
-            <Input label="Ngày kết thúc" type="date" {...bind('ngayKetThuc')} />
+            <ScheduleField label="Ngày bắt đầu" kind="date" {...field('ngayBatDau')} />
+            <ScheduleField label="Ngày kết thúc" kind="date" {...field('ngayKetThuc')} />
           </div>
           {!form.allDay && (
             <div className={css.pair}>
-              <Input label="Giờ bắt đầu" type="time" {...bind('gioBatDau')} />
-              <Input label="Giờ kết thúc" type="time" {...bind('gioKetThuc')} />
+              <ScheduleField label="Giờ bắt đầu" kind="time" {...field('gioBatDau')} />
+              <ScheduleField label="Giờ kết thúc" kind="time" {...field('gioKetThuc')} />
             </div>
           )}
           {full && (

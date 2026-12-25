@@ -38,13 +38,18 @@ export function Modal({ children, label, className, onClose, enter }: ModalProps
       className={className ?? css.dialog}
       onCancel={(e) => {
         e.preventDefault()
+        e.stopPropagation()
         onClose()
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
       onKeyDown={(e) => {
-        if (e.key !== 'Tab') return
+        if (
+          e.key !== 'Tab' ||
+          (e.target instanceof Element && e.target.closest('dialog') !== e.currentTarget)
+        )
+          return
         const all = e.currentTarget.querySelectorAll<HTMLElement>(
           'button:enabled,input:enabled,select:enabled,textarea:enabled,a[href]',
         )

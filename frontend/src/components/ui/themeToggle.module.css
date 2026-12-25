@@ -1,0 +1,25 @@
+.icons {
+  display: grid;
+  view-transition-name: theme-icon;
+}
+.icons svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  transition:
+    opacity var(--duration-icon) var(--ease-sidebar),
+    transform var(--duration-icon) var(--ease-sidebar);
+}
+.moon {
+  transform: rotate(45deg) scale(0.65);
+}
+.sun {
+  transform: rotate(-45deg) scale(0.65);
+}
+.icons[data-theme-icon='light'] .moon,
+.icons[data-theme-icon='dark'] .sun {
+  opacity: 1;
+  transform: none;
+}
+:global(html[data-eclipse]) .icons svg {
+  transition: none;
+}

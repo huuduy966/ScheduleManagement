@@ -178,7 +178,7 @@ test('F5.6 nhật thực từ nút và kết thúc ngay khi bật giảm chuyể
   const state = await page.evaluate(() => {
     const a = document.getAnimations().find((a) => a.id === 'eclipse')!
     a.pause()
-    a.currentTime = 300
+    a.currentTime = 160
     const effect = a.effect as KeyframeEffect
     return {
       duration: effect.getTiming().duration,
@@ -186,7 +186,7 @@ test('F5.6 nhật thực từ nút và kết thúc ngay khi bật giảm chuyể
     }
   })
   console.log(state, b)
-  expect(state.duration).toBe(570)
+  expect(state.duration).toBe(320)
   expect(state.path).toContain(b.x + b.width / 2 + 'px ' + (b.y + b.height / 2) + 'px')
   await shot(page, 'F5.6-eclipse', 'allow')
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -205,13 +205,36 @@ test('F5.6 không hỗ trợ View Transitions vẫn đổi theme', async ({ page
   await expect(page.locator('[data-eclipse]')).toHaveCount(0)
 })
 
+test('F5.6 vẫn đổi theme khi trình duyệt chưa chụp xong giao diện', async ({ page }) => {
+  await page.addInitScript(() => {
+    const capture = new Promise<void>(() => {})
+    Object.defineProperty(document, 'startViewTransition', {
+      value: () => ({
+        ready: capture,
+        finished: capture,
+        skipTransition() {},
+      }),
+    })
+  })
+  await open(page)
+  await button(page, 'Đổi sáng tối').click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark', { timeout: 1000 })
+  await expect(page.locator('[data-eclipse]')).toHaveCount(0)
+})
+
 test('F5.6 đảo theme liên tiếp, lưu đúng lựa chọn cuối và không còn lớp nhật thực', async ({
   page,
 }) => {
   await open(page)
   const toggle = button(page, 'Đổi sáng tối')
-  await toggle.click()
-  await toggle.click()
+  const rapidThemes = await toggle.evaluate((control: HTMLButtonElement) => {
+    control.click()
+    return Array.from({ length: 3 }, () => {
+      control.click()
+      return document.documentElement.dataset.theme
+    })
+  })
+  expect(rapidThemes).toEqual(['light', 'dark', 'light'])
   await expect(page.locator('[data-eclipse]')).toHaveCount(0)
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await toggle.click()

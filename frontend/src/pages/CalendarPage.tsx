@@ -212,6 +212,7 @@ function Session({ user }: { user: number }) {
                     }}
                   />
                 )}
+                <Button onClick={() => logout()}>Đăng xuất</Button>
               </>
             ) : panel === 'Tìm kiếm' ? (
               <>

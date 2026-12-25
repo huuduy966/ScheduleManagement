@@ -53,14 +53,6 @@
     translate: 0 4px;
   }
 }
-.theme svg {
-  animation: turn var(--duration-icon) var(--ease-sidebar);
-}
-@keyframes turn {
-  from {
-    transform: rotate(-45deg) scale(0.86);
-  }
-}
 .toolbar small {
   color: var(--text-accent);
   margin: auto;

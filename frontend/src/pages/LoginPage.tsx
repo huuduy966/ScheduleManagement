@@ -19,20 +19,34 @@ export default function LoginPage({ register = false }: { register?: boolean }) 
     const data = new FormData(e.currentTarget)
     const email = String(data.get('email') ?? '')
     const matKhau = String(data.get('password') ?? '')
+    const hoTen = String(data.get('name') ?? '')
     setBusy(true)
     setError('')
     try {
       if (register) {
-        await signUp({ email, matKhau, hoTen: String(data.get('name') ?? '') })
+        await signUp({ email, matKhau, hoTen })
         navigate('/login', { replace: true, state: { ...state, email } })
       } else {
         await login({ email, matKhau })
         navigate(state?.from || '/', { replace: true })
       }
     } catch (err) {
-      setError(
-        isProblem(err) ? message(err) : err instanceof Error ? err.message : 'Không thể xử lý yêu cầu.',
-      )
+      if (!isProblem(err)) {
+        setError(err instanceof Error ? err.message : 'Không thể xử lý yêu cầu.')
+      } else if (register && err.status === 400) {
+        const passwordLength = Array.from(matKhau).length
+        if (passwordLength < 8 || passwordLength > 100) {
+          setError('Mật khẩu phải có từ 8 đến 100 ký tự.')
+        } else if (!hoTen.trim() || Array.from(hoTen.trim()).length > 255) {
+          setError('Vui lòng nhập họ và tên, tối đa 255 ký tự.')
+        } else {
+          setError('Vui lòng nhập địa chỉ email hợp lệ.')
+        }
+      } else {
+        setError(
+          !register && err.status === 401 ? 'Tài khoản hoặc mật khẩu không đúng.' : message(err),
+        )
+      }
     } finally {
       setBusy(false)
     }

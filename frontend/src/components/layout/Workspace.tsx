@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
-import { CalendarDays, FileText, Users, RefreshCw, UserRound, Moon, Sun, Orbit } from 'lucide-react'
-import { useTheme } from '../../hooks/useTheme'
+import { CalendarDays, FileText, Users, RefreshCw, UserRound, Orbit } from 'lucide-react'
 import { getDataSource } from '../../services'
-import { Button, IconButton } from '../ui/Controls'
+import { Button } from '../ui/Controls'
 import { Dialog } from '../ui/Feedback'
+import { ThemeToggle } from '../ui/ThemeToggle'
 import css from './workspace.module.css'
 export { css }
 const links = [
@@ -23,7 +23,6 @@ export function Workspace({
   children: ReactNode
   guest?: boolean
 }) {
-  const { theme, toggleTheme } = useTheme()
   const { pathname } = useLocation()
   return (
     <div className={css.sky}>
@@ -41,9 +40,7 @@ export function Workspace({
             ))}
           </nav>
         )}
-        <IconButton label="Đổi sáng tối" onClick={toggleTheme}>
-          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-        </IconButton>
+        <ThemeToggle />
       </header>
       <main key={pathname} className={guest ? css.guest : ''}>
         <div className={css.hero}>

@@ -48,18 +48,27 @@ export function IconButton({
 }
 
 type Field = { label: string; error?: string }
-export function Input({ label, error, id, ...props }: Field & ComponentProps<'input'>) {
+export function Input({
+  label,
+  error,
+  id,
+  trailing,
+  ...props
+}: Field & ComponentProps<'input'> & { trailing?: ReactNode }) {
   const generated = useId()
   const key = id ?? generated
+  const input = (
+    <input
+      id={key}
+      {...props}
+      aria-invalid={!!error}
+      aria-describedby={error ? key + '-error' : props['aria-describedby']}
+    />
+  )
   return (
     <div className={css.field}>
       <label htmlFor={key}>{label}</label>
-      <input
-        id={key}
-        {...props}
-        aria-invalid={!!error}
-        aria-describedby={error ? key + '-error' : undefined}
-      />
+      {trailing ? <div className={css.fieldControls}>{input}{trailing}</div> : input}
       {error && (
         <span id={key + '-error'} role="alert">
           {error}
