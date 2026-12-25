@@ -76,6 +76,7 @@ test('F5.6 trợ giúp, focus, drawer màn hẹp', async ({ page: p }) => {
   await p.keyboard.press('Escape')
   await expect(button(p, 'Hôm nay')).toBeFocused()
   await p.setViewportSize({ width: 390, height: 844 })
+  await expect(p.locator('aside')).toHaveCount(0)
   await p.keyboard.press('Control+Backslash')
   await expect(p.getByRole('dialog')).toBeVisible()
   await p.keyboard.press('Control+Backslash')

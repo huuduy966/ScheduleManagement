@@ -1,21 +1,49 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Users } from 'lucide-react'
 import { Button, Checkbox } from '../components/ui/Controls'
+import { Toast } from '../components/ui/Feedback'
 import { Workspace, Confirm, css } from '../components/layout/Workspace'
 import SharingForm from '../features/groups/SharingForm'
 import MemberList from '../features/groups/MemberList'
+import { isProblem, message } from '../services/eventService'
 import { useSession } from '../features/auth/SessionProvider'
+
 export default function GroupsPage() {
   const { maNhom } = useParams()
   const navigate = useNavigate()
-  const { db, id, refresh } = useSession()
-  const groups = db.teams.list(id)
+  const { client, groups, refreshGroups } = useSession()
   const group = groups.find((g) => g.maNhom === Number(maNhom))
   const [editing, setEditing] = useState(false)
   const [remove, setRemove] = useState(false)
+  const [pendingSharing, setPendingSharing] = useState<boolean | null>(null)
+  const [notice, setNotice] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(client.mode === 'api')
+
+  useEffect(() => {
+    let active = true
+    if (client.mode !== 'api') {
+      setLoading(false)
+      return
+    }
+    refreshGroups()
+      .then(() => {
+        if (active) setLoading(false)
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoading(false)
+        setError(isProblem(err) ? message(err) : 'Không thể tải danh sách nhóm.')
+      })
+    return () => {
+      active = false
+    }
+  }, [client.mode, refreshGroups])
+
   return (
     <Workspace title={group?.tenNhom ?? 'Nhóm của tôi'}>
+      {error && <p role="alert">{error}</p>}
       {!maNhom ? (
         <>
           <div className={css.actions}>
@@ -24,7 +52,8 @@ export default function GroupsPage() {
               Tạo nhóm
             </Button>
           </div>
-          {!groups.length && <section>Bạn chưa tham gia nhóm nào.</section>}
+          {loading && <p role="status">Đang tải danh sách nhóm…</p>}
+          {!loading && !groups.length && <section>Bạn chưa tham gia nhóm nào.</section>}
           <div className={css.cards}>
             {groups.map((g) => (
               <article key={g.maNhom}>
@@ -42,7 +71,9 @@ export default function GroupsPage() {
       ) : (
         <>
           <Link to="/groups">← Tất cả nhóm</Link>
-          {!group ? (
+          {loading ? (
+            <p role="status">Đang tải thông tin nhóm…</p>
+          ) : !group ? (
             <section role="alert">Nhóm không tồn tại hoặc bạn không còn quyền truy cập.</section>
           ) : (
             <div className={css.columns}>
@@ -52,10 +83,23 @@ export default function GroupsPage() {
                   <>
                     <Checkbox
                       label="Mở lịch chung"
-                      checked={group.moLichChung}
-                      onChange={() => {
-                        db.teams.share(id, group.maNhom, !group.moLichChung)
-                        refresh()
+                      checked={pendingSharing ?? group.moLichChung}
+                      onChange={async () => {
+                        if (pendingSharing !== null) return
+                        const next = !group.moLichChung
+                        setPendingSharing(next)
+                        setError('')
+                        try {
+                          await client.groups.updateSharing(group.maNhom, {
+                            moLichChung: next,
+                          })
+                          await refreshGroups()
+                          setNotice(next ? 'Đã mở lịch chung.' : 'Đã tắt lịch chung.')
+                        } catch (err) {
+                          setError(isProblem(err) ? message(err) : 'Không thể đổi chia sẻ.')
+                        } finally {
+                          setPendingSharing(null)
+                        }
                       }}
                     />
                     <small>Tắt lịch chung vẫn giữ quyền xem từng sự kiện đã cấp riêng.</small>
@@ -70,22 +114,30 @@ export default function GroupsPage() {
                   </p>
                 )}
               </section>
-              {group.laTruongNhom && <MemberList group={group.maNhom} />}
+              {group.laTruongNhom && <MemberList group={group.maNhom} onNotice={setNotice} />}
             </div>
           )}
         </>
       )}
-      {editing && <SharingForm group={group} close={() => setEditing(false)} />}
+      {editing && (
+        <SharingForm group={group} close={() => setEditing(false)} saved={setNotice} />
+      )}
       {remove && group && (
         <Confirm
           title={'Xóa nhóm “' + group.tenNhom + '” và lịch nhóm?'}
           close={() => setRemove(false)}
-          accept={() => {
-            db.teams.remove(id, group.maNhom)
-            navigate('/groups', { replace: true })
+          accept={async () => {
+            try {
+              await client.groups.remove(group.maNhom)
+              await refreshGroups()
+              navigate('/groups', { replace: true })
+            } catch (err) {
+              setError(isProblem(err) ? message(err) : 'Không thể xóa nhóm.')
+            }
           }}
         />
       )}
+      {notice && <Toast key={notice} message={notice} />}
     </Workspace>
   )
 }

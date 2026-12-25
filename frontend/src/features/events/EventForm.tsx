@@ -1,10 +1,11 @@
 import { ViewerPicker } from './ViewerPicker'
 import type { Calendar } from '../calendar/useCalendar'
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button, Checkbox, Input, Select } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { isProblem, message, type EventService } from '../../services/eventService'
 import type { CalendarItem } from '../calendar/calendarLayout'
+import type { GroupMemberDto } from '../../types/group'
 import { initialDraft, toDraft, requestRange, type Slot } from './draft'
 import { toCreateRequest, toUpdateRequest, type EventDraft } from './eventMapper'
 import css from './events.module.css'
@@ -33,10 +34,29 @@ export function EventForm({
   const [initial] = useState(() => initialDraft(slot, item))
   const [form, setForm] = useState(initial)
   const service = form.maNhom != null && calendar ? calendar.groups : primary
-  const choices = (
-    calendar?.db.calendars(calendar.user) ?? [{ maNhom: null, name: 'Cá nhân' }]
-  ).filter((g) => g.maNhom == null || calendar?.db.canManage(calendar.user, g.maNhom))
+  const choices = (calendar?.calendars ?? [{ maNhom: null, name: 'Cá nhân' }]).filter(
+    (g) => g.maNhom == null || calendar?.canManage(g.maNhom),
+  )
   const [full, setFull] = useState(!quick)
+  const [members, setMembers] = useState<GroupMemberDto[]>([])
+  useEffect(() => {
+    if (!full || item || form.maNhom == null || !calendar) {
+      setMembers([])
+      return
+    }
+    let active = true
+    calendar
+      .listMembers(form.maNhom)
+      .then((rows) => {
+        if (active) setMembers(rows)
+      })
+      .catch(() => {
+        if (active) setMembers([])
+      })
+    return () => {
+      active = false
+    }
+  }, [full, item, form.maNhom, calendar])
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<{ field?: string; text: string }>()
@@ -193,7 +213,8 @@ export function EventForm({
                   </Select>
                   {form.maNhom != null && (
                     <ViewerPicker
-                      members={calendar?.db.teams.members(calendar.user, form.maNhom) ?? []}
+                      mode={calendar?.mode}
+                      members={members}
                       value={form}
                       change={(v) => {
                         setError(undefined)

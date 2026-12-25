@@ -22,12 +22,21 @@ import css from './sidebar.module.css'
 type Props = { calendar: Calendar; close?: () => void; show: (name: string | CalendarItem) => void }
 export function Sidebar({ calendar: c, close, show }: Props) {
   const { next, now } = c
-  const { user } = useSession()
-  const calendars = c.db.calendars(c.user)
+  const { user, mode } = useSession()
   const navigate = useNavigate()
+  const fullName = user?.hoTen ?? ''
+  const firstName = fullName.split(' ').at(-1) || 'bạn'
+  const initials = fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+
   return (
     <aside className={css.sidebar}>
-      <AstralSky minutes={now} name={user.hoTen.split(' ').at(-1)!} />
+      <AstralSky minutes={now} name={firstName} />
       <div className={css.scroll}>
         <div className={css.create}>
           <Button primary onClick={() => show('Tạo mới')}>
@@ -72,15 +81,10 @@ export function Sidebar({ calendar: c, close, show }: Props) {
               <Plus size={15} />
             </IconButton>
           </div>
-          {calendars
-            .filter(
-              (g) =>
-                g.maNhom === null ||
-                c.db.canManage(c.user, g.maNhom) ||
-                c.db.member(c.user, g.maNhom),
-            )
+          {c.calendars
+            .filter((g) => c.canShowInSidebar(g.maNhom))
             .map((item) => (
-              <div key={item.name} data-color={palette(item.maNhom)}>
+              <div key={String(item.maNhom ?? 'personal')} data-color={palette(item.maNhom)}>
                 <Checkbox
                   label={item.name}
                   checked={!c.hidden.includes(item.maNhom)}
@@ -101,19 +105,18 @@ export function Sidebar({ calendar: c, close, show }: Props) {
         )}
       </div>
       <footer>
-        <span>
-          {user.hoTen
-            .split(/\s+/)
-            .slice(-2)
-            .map((word) => word[0])
-            .join('')
-            .toUpperCase()}
-        </span>
+        <span>{initials}</span>
         <div>
           <button onClick={() => navigate('/profile')} aria-label="Hồ sơ">
-            {user.hoTen}
+            {fullName}
           </button>
-          <small>{c.user === 101 ? 'Sinh viên · ĐH KHTN' : 'Dữ liệu mẫu'}</small>
+          <small>
+            {mode === 'api'
+              ? user?.email
+              : c.user === 101
+                ? 'Sinh viên · ĐH KHTN'
+                : 'Dữ liệu mẫu'}
+          </small>
         </div>
         <IconButton label="Cài đặt" onClick={() => show('Cài đặt')}>
           <Settings size={16} />

@@ -9,10 +9,11 @@ export function SampleSettings({
   apply: (user: number) => void
 }) {
   const [user, setUser] = useState(c.user)
-  const group = c.db
+  const db = c.db!
+  const group = db
     .calendars(c.user)
-    .find((g) => g.maNhom != null && c.db.canManage(c.user, g.maNhom))
-  const [shared, setShared] = useState(group ? c.db.shared.has(group.maNhom!) : false)
+    .find((g) => g.maNhom != null && db.canManage(c.user, g.maNhom))
+  const [shared, setShared] = useState(group ? db.shared.has(group.maNhom!) : false)
   return (
     <>
       <Select label="Tài khoản mẫu" value={user} onChange={(e) => setUser(Number(e.target.value))}>
@@ -37,7 +38,7 @@ export function SampleSettings({
         primary
         onClick={() => {
           if (group?.maNhom) {
-            c.db.teams.share(c.user, group.maNhom, shared)
+            db.teams.share(c.user, group.maNhom, shared)
           }
           apply(user)
         }}

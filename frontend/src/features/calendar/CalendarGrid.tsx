@@ -29,11 +29,7 @@ function DayHeading({ day, selected }: { day: Date; selected: boolean }) {
 }
 
 function describe(e: CalendarItem, c: Calendar) {
-  return [
-    e.tieuDe,
-    c.db.calendars(c.user).find((g) => g.maNhom === e.maNhom)?.name,
-    timeLabel(e),
-  ].join(', ')
+  return [e.tieuDe, c.calendarName(e.maNhom), timeLabel(e)].join(', ')
 }
 function MonthView({ calendar: c, show, more }: Props & { more: More }) {
   const panel = useRef<HTMLElement>(null)

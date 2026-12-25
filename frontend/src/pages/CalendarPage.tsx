@@ -11,7 +11,6 @@ import { useNarrow } from '../hooks/useNarrow'
 import { useCalendar } from '../features/calendar/useCalendar'
 import { CalendarGrid } from '../features/calendar/CalendarGrid'
 import type { CalendarItem } from '../features/calendar/calendarLayout'
-import type { MockCalendar } from '../mocks/eventService'
 import { useSession } from '../features/auth/SessionProvider'
 import { useNavigate } from 'react-router'
 import { QuickCreate } from '../features/events/EventForm'
@@ -27,20 +26,23 @@ function initialSidebar() {
     return true
   }
 }
+
 export default function CalendarPage() {
-  const { db, id: user, switchUser: setUser } = useSession()
-  return <Session key={user} db={db} user={user} setUser={setUser} />
+  const { id: user } = useSession()
+  return <Session key={user} user={user} />
 }
-function Session({
-  db,
-  user,
-  setUser,
-}: {
-  db: MockCalendar
-  user: number
-  setUser: (id: number) => void
-}) {
-  const calendar = useCalendar(db, user)
+
+function Session({ user }: { user: number }) {
+  const { mode, client, groups, refreshGroups, switchUser, logout } = useSession()
+  const handleExpired = useCallback(() => {
+    if (mode === 'api') logout('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  }, [mode, logout])
+  const calendar = useCalendar(client.mockDb ?? null, user, {
+    client,
+    groupList: groups,
+    refreshGroups,
+    onExpired: handleExpired,
+  })
   const navigate = useNavigate()
   const { change } = calendar
   const { undo, clear } = change
@@ -58,6 +60,9 @@ function Session({
   useEffect(() => {
     if (!narrow) setDrawer(false)
   }, [narrow])
+  useEffect(() => {
+    if (change.expired && mode === 'api') handleExpired()
+  }, [change.expired, mode, handleExpired])
   const [help, setHelp] = useState(false)
   function search() {
     setQuery('')
@@ -95,10 +100,12 @@ function Session({
       setSlot(undefined)
       setDrawer(false)
       setNotice(notice)
-      if (status === 401) setExpired(true)
-      else refresh()
+      if (status === 401) {
+        if (mode === 'api') handleExpired()
+        else setExpired(true)
+      } else refresh()
     },
-    [refresh],
+    [mode, handleExpired, refresh],
   )
   function show(panel: CalendarItem | string) {
     if (panel === 'Nhóm của tôi' || panel === 'Thêm lịch') return navigate('/groups')
@@ -194,21 +201,27 @@ function Session({
                 <Button onClick={() => setHelp(true)}>
                   Phím tắt <kbd>?</kbd>
                 </Button>
-                <SampleSettings
-                  calendar={calendar}
-                  apply={(id) => {
-                    close()
-                    closeDrawer()
-                    calendar.refresh()
-                    setUser(id)
-                  }}
-                />
+                {mode === 'mock' && (
+                  <SampleSettings
+                    calendar={calendar}
+                    apply={(id) => {
+                      close()
+                      closeDrawer()
+                      calendar.refresh()
+                      switchUser(id)
+                    }}
+                  />
+                )}
               </>
             ) : panel === 'Tìm kiếm' ? (
               <>
                 <Input
                   data-initial
-                  label="Tìm trong các lịch mẫu đang bật"
+                  label={
+                    mode === 'api'
+                      ? 'Tìm trong các lịch đang bật'
+                      : 'Tìm trong các lịch mẫu đang bật'
+                  }
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />

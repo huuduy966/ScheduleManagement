@@ -112,8 +112,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
       <div className={css.details}>
         <div className={css.line}>
           <CalendarDays size={16} />
-          {c.db.calendars(c.user).find((g) => g.maNhom === current.maNhom)?.name} ·{' '}
-          {format(current.date, 'dd/MM/yyyy')}
+          {c.calendarName(current.maNhom)} · {format(current.date, 'dd/MM/yyyy')}
           {current.from !== current.to && ' – ' + format(parseISO(current.to), 'dd/MM/yyyy')}
         </div>
         <div className={css.line}>

@@ -2,38 +2,56 @@ import { useState } from 'react'
 import { Dialog } from '../../components/ui/Feedback'
 import { Button, Select } from '../../components/ui/Controls'
 import { css } from '../../components/layout/Workspace'
+import { isProblem, message } from '../../services/eventService'
+import type { EventDto } from '../../types/event'
 import type { NoteDto } from '../../types/note'
 import { useSession } from '../auth/SessionProvider'
+
 export default function NoteEditor({
   note,
+  events,
   close,
   done,
 }: {
   note?: NoteDto
+  events: EventDto[]
   close: () => void
   done: () => void
 }) {
-  const { id, db, notes } = useSession()
+  const { client, groups } = useSession()
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   const [text, setText] = useState(note?.noiDung ?? '')
+
   return (
-    <Dialog label={note ? 'Chỉnh sửa ghi chú' : 'Viết ghi chú'} onClose={close}>
+    <Dialog label={note ? 'Chỉnh sửa ghi chú' : 'Viết ghi chú'} onClose={() => !busy && close()}>
       <form
         className={css.form}
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault()
+          if (busy) return
           const data = new FormData(e.currentTarget)
+          setBusy(true)
+          setError('')
           try {
-            if (note) notes.change(id, note.maGhiChu, text)
+            if (note) await client.notes.update(note.maGhiChu, { noiDung: text })
             else
-              notes.create(id, {
+              await client.notes.create({
                 noiDung: text,
                 maSuKien: Number(data.get('event')) || null,
                 maNhom: Number(data.get('team')) || null,
               })
             done()
           } catch (err) {
-            setError((err as Error).message)
+            setError(
+              isProblem(err)
+                ? message(err)
+                : err instanceof Error
+                  ? err.message
+                  : 'Không thể lưu ghi chú.',
+            )
+          } finally {
+            setBusy(false)
           }
         }}
       >
@@ -53,7 +71,7 @@ export default function NoteEditor({
             <small>Để trống cả hai để ghi riêng, hoặc chọn một nơi gắn.</small>
             <Select label="Sự kiện" name="event">
               <option value="">Không gắn</option>
-              {db.readable(id).map((e) => (
+              {events.map((e) => (
                 <option key={e.maSuKien} value={e.maSuKien}>
                   {e.tieuDe}
                 </option>
@@ -61,8 +79,7 @@ export default function NoteEditor({
             </Select>
             <Select label="Nhóm" name="team">
               <option value="">Không gắn</option>
-              {db.teams
-                .list(id)
+              {groups
                 .filter((g) => g.laTruongNhom)
                 .map((g) => (
                   <option key={g.maNhom} value={g.maNhom}>
@@ -74,8 +91,10 @@ export default function NoteEditor({
         )}
         {error && <p role="alert">{error}</p>}
         <div className={css.actions}>
-          <Button onClick={close}>Hủy</Button>
-          <Button primary type="submit">
+          <Button disabled={busy} onClick={close}>
+            Hủy
+          </Button>
+          <Button primary type="submit" loading={busy}>
             Lưu ghi chú
           </Button>
         </div>
