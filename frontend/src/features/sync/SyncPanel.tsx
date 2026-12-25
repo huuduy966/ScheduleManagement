@@ -20,6 +20,7 @@ export function GoogleLink() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [pendingExternal, setPendingExternal] = useState(false)
   const [error, setError] = useState('')
   const handledRef = useRef<string | null>(null)
 
@@ -88,7 +89,15 @@ export function GoogleLink() {
     setError('')
     try {
       const data = await client.sync.getGoogleUrl()
-      const redirectUri = new URL(data.url).searchParams.get('redirect_uri') || window.location.origin + location.pathname
+      const redirectUri =
+        new URL(data.url).searchParams.get('redirect_uri') ||
+        window.location.origin + location.pathname
+      // Nếu backend tự nhận callback (/api/auth/google/callback), mở tab mới để giữ JWT trong bộ nhớ.
+      if (new URL(redirectUri).pathname.endsWith('/auth/google/callback')) {
+        window.open(data.url, '_blank', 'noopener,noreferrer')
+        setPendingExternal(true)
+        return
+      }
       sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state: data.state, redirectUri }))
       window.location.assign(data.url)
     } catch (err) {
@@ -99,6 +108,20 @@ export function GoogleLink() {
             ? err.message
             : 'Chưa thể tạo đường dẫn liên kết Google.',
       )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function recheckLink() {
+    setBusy(true)
+    setError('')
+    try {
+      const me = await refreshProfile()
+      if (me?.daLienKetGoogle) setPendingExternal(false)
+      else setError('Chưa thấy trạng thái liên kết. Hoàn tất xác thực ở tab Google rồi thử lại.')
+    } catch (err) {
+      setError(isProblem(err) ? message(err) : 'Không thể kiểm tra trạng thái liên kết.')
     } finally {
       setBusy(false)
     }
@@ -135,6 +158,19 @@ export function GoogleLink() {
       >
         {user.daLienKetGoogle ? 'Hủy liên kết' : 'Liên kết Google'}
       </Button>
+      {pendingExternal && !user.daLienKetGoogle && (
+        <div role="status">
+          <small>
+            Đã mở trang xác thực Google ở tab mới. Sau khi thấy trạng thái đã liên kết, bấm kiểm tra
+            lại.
+          </small>
+          <div className={css.actions}>
+            <Button disabled={busy} onClick={() => void recheckLink()}>
+              Kiểm tra lại trạng thái
+            </Button>
+          </div>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
       {open &&
         (user.daLienKetGoogle ? (

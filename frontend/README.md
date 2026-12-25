@@ -14,18 +14,23 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Bản FE-6 dùng dữ liệu mẫu trong bộ nhớ. **Tải lại trang sẽ đặt lại dữ liệu.** Không dùng mật khẩu thật. Chưa kết nối FastAPI hoặc Google.
+Giao diện hỗ trợ **hai chế độ dữ liệu**:
+- **Dữ liệu mẫu (`VITE_DATA_SOURCE=mock`, mặc định):** chạy ngay không cần backend, dữ liệu nằm trong bộ nhớ (**tải lại trang sẽ đặt lại dữ liệu**). Không dùng mật khẩu thật.
+- **FastAPI thật (`VITE_DATA_SOURCE=api`):** nối đầy đủ **27/27 thao tác** backend (tài khoản, lịch/ghi chú cá nhân & nhóm, ACL và đồng bộ Google Calendar).
 
 ## Chạy với FastAPI thật (FE-7)
 
-Khi backend (`backend/`) đang chạy ở `http://127.0.0.1:8000` (có `JWT_SECRET_KEY` và PostgreSQL), tạo `frontend/.env.local` (không commit vào Git):
+Khi backend (`backend/`) đang chạy ở `http://127.0.0.1:8000` (đã có `JWT_SECRET_KEY` và PostgreSQL), tạo `frontend/.env.local` (không commit vào Git):
 
 ```env
 VITE_DATA_SOURCE=api
 VITE_API_BASE_URL=http://127.0.0.1:8000/api
 ```
 
-Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ (tải lại toàn trang sẽ cần đăng nhập lại). Chạy bộ kiểm thử tích hợp live:
+Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ (tải lại toàn trang sẽ cần đăng nhập lại).
+
+- **Liên kết Google Calendar:** Vào `/profile` hoặc `/sync` rồi bấm **Liên kết Google**. Nếu backend cấu hình `GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/api/auth/google/callback`, trình duyệt mở tab xác thực mới để giữ phiên đăng nhập trên tab Astral — xong thì bấm **Kiểm tra lại trạng thái**. Nếu dùng redirect về `/sync`, frontend tự đổi mã qua `POST /api/auth/google/link` đúng 1 lần. Xem hướng dẫn Google Cloud Console và `.env` ở `README.md` gốc của repo.
+- Chạy bộ kiểm thử tích hợp live (khi backend đang chạy ở cổng `8000` với CORS cho `http://localhost:5175`):
 
 ```powershell
 npm run e2e:live
@@ -93,6 +98,9 @@ Thử nút mặt trăng ở góc phải rồi bật giảm chuyển động củ
 | Tính ngày, chia thẻ qua đêm, xếp làn | `features/calendar/calendarDates.ts` và `calendarLayout.ts` |
 | Tạo, sửa, xóa, chọn người xem | `features/events/EventForm.tsx`, `EventDetails.tsx`, `ViewerPicker.tsx` |
 | Cách tạo dữ liệu gửi đi và mô phỏng API | `features/events/eventMapper.ts`, `services/eventService.ts`, `mocks/eventService.ts` |
+| Lớp HTTP (`fetch`), single-flight refresh và bảng mã lỗi 2.3.2 | `services/http.ts`, `services/index.ts` |
+| Phiên đăng nhập, chuyển đổi nguồn `mock`/`api` | `features/auth/SessionProvider.tsx` |
+| Quản lý nhóm, ghi chú, hồ sơ và đồng bộ Google | `pages/GroupsPage.tsx`, `pages/NotesPage.tsx`, `features/sync/SyncPanel.tsx` |
 | Nội dung tuần mẫu và màu theo mã nhóm | `mocks/fixtures.ts`, `features/calendar/colors.css` |
 
 Đổi màu trong `src/styles/themes/light.css` và `dark.css`, chỉnh font trong `typography.css`, kích thước ở `dimensions.css` và thời lượng tại `motion.css`. Font Be Vietnam Pro lấy từ gói @fontsource (OFL), Vite đóng gói cục bộ.
