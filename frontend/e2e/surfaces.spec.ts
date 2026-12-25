@@ -30,11 +30,11 @@ test('F1.4 contrast on rendered M0 including gradients', async ({ page }) => {
         const el = document.querySelector(selector)!
         const box = el.getBoundingClientRect()
         const css = getComputedStyle(el)
-        // Viền focus rộng 2px, cách nút 2px. Đo trực tiếp giữa viền và nền ngay bên ngoài.
-        const px = Math.round(focus ? box.left - 6 : x < 0 ? box.right + x : box.left + x)
+        // So sánh viền focus 2px nằm bên trong nút với nền liền kề.
+        const px = Math.round(focus ? box.left + 4 : x < 0 ? box.right + x : box.left + x)
         const py = Math.round(box.top + y)
         const fg = focus
-          ? Array.from(ctx.getImageData(px + 3, py, 1, 1).data.slice(0, 3))
+          ? Array.from(ctx.getImageData(px - 3, py, 1, 1).data.slice(0, 3))
           : css.color.match(/\d+/g)!.map(Number)
         const bg = Array.from(ctx.getImageData(px, py, 1, 1).data.slice(0, 3))
         const a = luminance(fg),
