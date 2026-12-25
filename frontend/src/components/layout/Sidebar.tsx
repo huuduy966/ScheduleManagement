@@ -12,7 +12,9 @@ import {
 import { AstralSky } from '../astral/AstralSky'
 import { Button, Checkbox, IconButton } from '../ui/Controls'
 import type { CalendarItem } from '../../features/calendar/calendarLayout'
-import { calendars, palette } from '../../mocks/fixtures'
+import { palette } from '../../mocks/fixtures'
+import { useSession } from '../../features/auth/SessionProvider'
+import { useNavigate } from 'react-router'
 import { MiniCalendar } from '../../features/calendar/MiniCalendar'
 import { timeLabel, type Calendar } from '../../features/calendar/useCalendar'
 import css from './sidebar.module.css'
@@ -20,9 +22,12 @@ import css from './sidebar.module.css'
 type Props = { calendar: Calendar; close?: () => void; show: (name: string | CalendarItem) => void }
 export function Sidebar({ calendar: c, close, show }: Props) {
   const { next, now } = c
+  const { user } = useSession()
+  const calendars = c.db.calendars(c.user)
+  const navigate = useNavigate()
   return (
     <aside className={css.sidebar}>
-      <AstralSky minutes={now} name={c.user === 101 ? 'Khánh' : String(c.user)} />
+      <AstralSky minutes={now} name={user.hoTen.split(' ').at(-1)!} />
       <div className={css.scroll}>
         <div className={css.create}>
           <Button primary onClick={() => show('Tạo mới')}>
@@ -96,9 +101,18 @@ export function Sidebar({ calendar: c, close, show }: Props) {
         )}
       </div>
       <footer>
-        <span>{c.user === 101 ? 'MK' : c.user}</span>
+        <span>
+          {user.hoTen
+            .split(/\s+/)
+            .slice(-2)
+            .map((word) => word[0])
+            .join('')
+            .toUpperCase()}
+        </span>
         <div>
-          <span>{c.user === 101 ? 'Minh Khánh' : 'Tài khoản ' + c.user}</span>
+          <button onClick={() => navigate('/profile')} aria-label="Hồ sơ">
+            {user.hoTen}
+          </button>
           <small>{c.user === 101 ? 'Sinh viên · ĐH KHTN' : 'Dữ liệu mẫu'}</small>
         </div>
         <IconButton label="Cài đặt" onClick={() => show('Cài đặt')}>

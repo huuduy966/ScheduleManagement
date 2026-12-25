@@ -14,7 +14,17 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Bản FE-5d dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+Bản FE-6 dùng dữ liệu mẫu trong bộ nhớ. **Tải lại trang sẽ đặt lại dữ liệu.** Không dùng mật khẩu thật. Chưa kết nối FastAPI hoặc Google.
+
+## Thử các trang FE-6
+
+- Lần đầu mở lịch dùng tài khoản 101. Bấm tên ở cuối thanh bên để mở hồ sơ. Sau khi đăng xuất, mở lại một trang như `/notes`, đăng nhập bằng `101@example.test` và `Astral123` để trở về trang đó. Dùng 102, 103 hoặc 104 thay cho 101 để thử các vai trò khác. Tài khoản đăng ký chỉ tồn tại trong lần mở trang này.
+- Vào `/groups/10` bằng 101. Tắt lịch chung rồi đổi sang 102 và 103 trong Cài đặt của lịch. Chỉ 102 còn thấy “Họp nhóm SOA”. Gỡ 102 để thử mất quyền. Danh sách nhóm quyết định bộ lọc và các lựa chọn khi tạo sự kiện.
+- Vào `/notes` để viết ghi chú cá nhân, gắn một sự kiện hoặc viết cho nhóm mình quản lý. Tìm theo nội dung hoặc tên sự kiện. Người đọc ghi chú nhóm chỉ sửa được khi là trưởng nhóm.
+- Mở `/profile` hoặc `/sync` để mô phỏng cấp quyền. Ở lần đồng bộ đầu có ít nhất ba sự kiện chờ, mẫu giữ lại một lỗi và một sự kiện chờ đối soát. Thử lại để đồng bộ phần còn lại. Số kéo về bằng 0 vì mẫu không có lịch từ xa.
+- Đổi bố cục, màu quỹ đạo và hiệu ứng vào trang trong `src/components/layout/workspace.module.css`. Thời lượng dùng các biến trong `src/styles/motion.css`. Chạy riêng bằng `npm run e2e -- account.spec notes.spec groups.spec sync.spec`.
+
+Để thử chéo F6.7, một thành viên khác có thể dùng `NoteEditor.tsx` làm ví dụ, tự ghép form với Button, Input, Dialog và Toast trong `src/components/ui`, kiểm tra bàn phím và màn hẹp, rồi ghi tên, diff và nhận xét vào phiếu nghiệm thu.
 
 ## Điều khiển bằng bàn phím
 

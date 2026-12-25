@@ -11,11 +11,12 @@ import { useNarrow } from '../hooks/useNarrow'
 import { useCalendar } from '../features/calendar/useCalendar'
 import { CalendarGrid } from '../features/calendar/CalendarGrid'
 import type { CalendarItem } from '../features/calendar/calendarLayout'
-import { createMock } from '../mocks/eventService'
+import type { MockCalendar } from '../mocks/eventService'
+import { useSession } from '../features/auth/SessionProvider'
+import { useNavigate } from 'react-router'
 import { QuickCreate } from '../features/events/EventForm'
 import { EventDetails } from '../features/events/EventDetails'
 import type { Slot } from '../features/events/draft'
-import { fixtures } from '../mocks/fixtures'
 import '../features/calendar/colors.css'
 import css from './calendar.module.css'
 
@@ -26,17 +27,8 @@ function initialSidebar() {
     return true
   }
 }
-const hints: Record<string, string> = {
-  'Ghi chú': 'Chức năng ghi chú sẽ có ở FE-6.',
-  'Nhóm của tôi': 'Các lịch bạn được xem nằm ở thanh bên. Quản lý thành viên sẽ có ở FE-6.',
-  'Đồng bộ': 'Lịch mẫu chưa kết nối với Google Calendar.',
-  'Thêm lịch': 'Bạn có thể bật hoặc tắt từng lịch mẫu bên dưới. Quản lý nhóm sẽ có ở FE-6.',
-}
 export default function CalendarPage() {
-  const [db] = useState(() => createMock(fixtures()))
-  const [user, setUser] = useState(101)
-  if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản thử chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
+  const { db, id: user, switchUser: setUser } = useSession()
   return <Session key={user} db={db} user={user} setUser={setUser} />
 }
 function Session({
@@ -44,11 +36,12 @@ function Session({
   user,
   setUser,
 }: {
-  db: ReturnType<typeof createMock>
+  db: MockCalendar
   user: number
   setUser: (id: number) => void
 }) {
   const calendar = useCalendar(db, user)
+  const navigate = useNavigate()
   const { change } = calendar
   const { undo, clear } = change
   const narrow = useNarrow()
@@ -108,6 +101,9 @@ function Session({
     [refresh],
   )
   function show(panel: CalendarItem | string) {
+    if (panel === 'Nhóm của tôi' || panel === 'Thêm lịch') return navigate('/groups')
+    if (panel === 'Ghi chú') return navigate('/notes')
+    if (panel === 'Đồng bộ') return navigate('/sync')
     if (typeof panel !== 'string' && panel.maSuKien === change.pending) return
     clear()
     setPanel(panel)
@@ -194,6 +190,7 @@ function Session({
           <Dialog label={panel} onClose={close}>
             {panel === 'Cài đặt' ? (
               <>
+                <Button onClick={() => navigate('/profile')}>Hồ sơ</Button>
                 <Button onClick={() => setHelp(true)}>
                   Phím tắt <kbd>?</kbd>
                 </Button>
@@ -229,9 +226,7 @@ function Session({
                   ))}
                 </div>
               </>
-            ) : (
-              <p>{hints[panel]}</p>
-            )}
+            ) : null}
           </Dialog>
         )
       )}
