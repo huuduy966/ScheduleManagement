@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { googleChannel } from './GoogleCallback'
 import { addDays } from 'date-fns'
 import { RefreshCw } from 'lucide-react'
 import { Button, Select } from '../../components/ui/Controls'
@@ -11,69 +11,23 @@ import type { SyncResultDto } from '../../types/sync'
 import { useSession } from '../auth/SessionProvider'
 import { labels } from './labels'
 
-const OAUTH_STORAGE_KEY = 'astral.googleOAuth'
-const OAUTH_DONE_PREFIX = 'astral.googleOAuth.done.'
-
 export function GoogleLink() {
   const { client, mode, user, refresh, refreshProfile } = useSession()
-  const location = useLocation()
-  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pendingExternal, setPendingExternal] = useState(false)
   const [error, setError] = useState('')
-  const handledRef = useRef<string | null>(null)
-
-  // Xử lý callback OAuth (?code=...&state=... hoặc ?error=...) ở chế độ api — chỉ đổi mã đúng 1 lần.
-  useEffect(() => {
-    if (mode !== 'api') return
-    const params = new URLSearchParams(location.search)
-    const oauthError = params.get('error')
-    const code = params.get('code')
-    const state = params.get('state')
-
-    if (oauthError) {
-      setError('Bạn đã từ chối cấp quyền. Có thể liên kết lại sau.')
-      navigate(location.pathname, { replace: true })
-      return
-    }
-    if (!code || !state) return
-    if (handledRef.current === state || sessionStorage.getItem(OAUTH_DONE_PREFIX + state)) {
-      navigate(location.pathname, { replace: true })
-      return
-    }
-    handledRef.current = state
-    sessionStorage.setItem(OAUTH_DONE_PREFIX + state, '1')
-
-    let redirectUri = window.location.origin + location.pathname
-    try {
-      const saved = JSON.parse(sessionStorage.getItem(OAUTH_STORAGE_KEY) || 'null') as {
-        state?: string
-        redirectUri?: string
-      } | null
-      if (saved?.redirectUri) redirectUri = saved.redirectUri
-    } catch {
-      /* Dùng origin + pathname hiện tại. */
-    }
-    sessionStorage.removeItem(OAUTH_STORAGE_KEY)
-    navigate(location.pathname, { replace: true })
-
-    setBusy(true)
-    setError('')
-    client.sync
-      .linkGoogle({ authorizationCode: code, redirectUri, state })
-      .then(() => refreshProfile())
-      .catch((err) => {
-        setError(
-          isProblem(err)
-            ? message(err)
-            : err instanceof Error
-              ? err.message
-              : 'Không thể liên kết tài khoản Google.',
-        )
-      })
-      .finally(() => setBusy(false))
-  }, [mode, location.search, location.pathname, navigate, client, refreshProfile])
+  const pending = useRef<BroadcastChannel | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const attempt = useRef(0)
+  useEffect(
+    () => () => {
+      attempt.current++
+      pending.current?.close()
+      pending.current = null
+    },
+    [],
+  )
 
   if (!user) return null
 
@@ -85,22 +39,75 @@ export function GoogleLink() {
   }
 
   async function startLiveLink() {
+    // Mở ngay trong lần bấm để trình duyệt không chặn sau khi đợi API.
+    const tab = window.open('about:blank', '_blank')
+    if (!tab) {
+      setError('Cho phép mở tab mới để liên kết Google.')
+      return
+    }
+    tab.opener = null
+    const current = ++attempt.current
+    pending.current?.close()
+    setPendingExternal(false)
+    setWaiting(false)
     setBusy(true)
     setError('')
     try {
       const data = await client.sync.getGoogleUrl()
-      const redirectUri =
-        new URL(data.url).searchParams.get('redirect_uri') ||
-        window.location.origin + location.pathname
-      // Nếu backend tự nhận callback (/api/auth/google/callback), mở tab mới để giữ JWT trong bộ nhớ.
-      if (new URL(redirectUri).pathname.endsWith('/auth/google/callback')) {
-        window.open(data.url, '_blank', 'noopener,noreferrer')
-        setPendingExternal(true)
+      if (current !== attempt.current) {
+        tab.close()
         return
       }
-      sessionStorage.setItem(OAUTH_STORAGE_KEY, JSON.stringify({ state: data.state, redirectUri }))
-      window.location.assign(data.url)
+      const url = new URL(data.url)
+      const redirectUri = url.searchParams.get('redirect_uri')
+      if (!redirectUri || !data.state || url.searchParams.get('state') !== data.state)
+        throw Error('Đường dẫn liên kết không hợp lệ.')
+      const redirect = new URL(redirectUri)
+      if (redirect.pathname.endsWith('/auth/google/callback')) {
+        setPendingExternal(true)
+      } else {
+        if (
+          redirect.origin !== window.location.origin ||
+          !['/sync', '/profile'].includes(redirect.pathname)
+        )
+          throw Error('Địa chỉ nhận kết quả Google không khớp với tab Astral.')
+        const channel = googleChannel(data.state)
+        pending.current = channel
+        setWaiting(true)
+        channel.onmessage = async ({ data: reply }) => {
+          if (
+            channel !== pending.current ||
+            reply?.state !== data.state ||
+            reply.path !== redirect.pathname
+          )
+            return
+          pending.current = null
+          channel.close()
+          setWaiting(false)
+          if (reply.error || !reply.code) {
+            setError('Bạn đã từ chối cấp quyền. Có thể liên kết lại sau.')
+            return
+          }
+          setBusy(true)
+          try {
+            await client.sync.linkGoogle({
+              authorizationCode: reply.code,
+              redirectUri,
+              state: data.state,
+            })
+            await refreshProfile()
+          } catch (err) {
+            setError(isProblem(err) ? message(err) : 'Kiểm tra lại hồ sơ trước khi liên kết lại.')
+          } finally {
+            setBusy(false)
+          }
+        }
+      }
+      tab.location.replace(data.url)
     } catch (err) {
+      tab.close()
+      pending.current?.close()
+      setWaiting(false)
       setError(
         isProblem(err)
           ? message(err)
@@ -158,6 +165,11 @@ export function GoogleLink() {
       >
         {user.daLienKetGoogle ? 'Hủy liên kết' : 'Liên kết Google'}
       </Button>
+      {waiting && (
+        <small role="status">
+          Đang chờ xác thực ở tab Google. Nếu đã đóng tab đó, bấm liên kết lại.
+        </small>
+      )}
       {pendingExternal && !user.daLienKetGoogle && (
         <div role="status">
           <small>
@@ -208,11 +220,14 @@ export default function SyncPanel() {
   const [rows, setRows] = useState<EventDto[]>([])
   const [liveResults, setLiveResults] = useState<Map<number | null, SyncResultDto>>(new Map())
   const [loadingRows, setLoadingRows] = useState(mode === 'api')
+  const lastRequest = useRef<symbol | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   const loadRows = useCallback(async () => {
     if (mode !== 'api') return
+    const request = Symbol()
+    lastRequest.current = request
     setLoadingRows(true)
     try {
       const now = new Date()
@@ -221,8 +236,9 @@ export default function SyncPanel() {
         to: addDays(now, 60).toISOString(),
       }
       const data = await client.events.list(range, group ?? undefined)
-      setRows(data)
+      if (request === lastRequest.current) setRows(data)
     } catch (err) {
+      if (request !== lastRequest.current) return
       setRows([])
       setError(
         isProblem(err)
@@ -232,22 +248,21 @@ export default function SyncPanel() {
             : 'Không thể tải trạng thái sự kiện.',
       )
     } finally {
-      setLoadingRows(false)
+      if (request === lastRequest.current) setLoadingRows(false)
     }
   }, [client, mode, group])
 
   useEffect(() => {
     void loadRows()
+    return () => {
+      lastRequest.current = null
+    }
   }, [loadRows])
 
   if (!user) return null
 
-  const displayRows =
-    mode === 'mock' ? (client.mockDb?.syncRows(id, group) ?? []) : rows
-  const last =
-    mode === 'mock'
-      ? client.mockSync?.last(user, group)
-      : liveResults.get(group)
+  const displayRows = mode === 'mock' ? (client.mockDb?.syncRows(id, group) ?? []) : rows
+  const last = mode === 'mock' ? client.mockSync?.last(user, group) : liveResults.get(group)
 
   async function run() {
     if (busy) return

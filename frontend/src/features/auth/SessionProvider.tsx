@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { createLiveClient, createMockClient, getDataSource, type AppClient } from '../../services'
 import type { LoginRequest, RegisterRequest } from '../../types/auth'
 import type { GroupDto } from '../../types/group'
@@ -39,10 +47,12 @@ function useWorkspace() {
   const [revision, setRevision] = useState(0)
   const [permissions, setPermissions] = useState(0)
   const [expiredMessage, setExpiredMessage] = useState('')
+  const groupRequest = useRef(0)
 
   const clearSession = useCallback(
     (reason = '') => {
       client.http?.setTokens(null)
+      groupRequest.current++
       if (client.mockDb) client.mockDb.history.length = 0
       if (client.mode === 'mock') {
         sessionStorage.setItem('astral.signedOut', '1')
@@ -75,12 +85,13 @@ function useWorkspace() {
   }, [client, id])
 
   const refreshGroups = useCallback(async () => {
+    const request = ++groupRequest.current
     if (!user) {
       setGroups([])
       return []
     }
     const next = await client.groups.list()
-    setGroups(next)
+    if (request === groupRequest.current) setGroups(next)
     return next
   }, [client, user])
 
@@ -113,9 +124,11 @@ function useWorkspace() {
       }
       if (client.mockDb) client.mockDb.history.length = 0
       setExpiredMessage('')
+      const request = ++groupRequest.current
+      setGroups([])
       setUser(authRes.nguoiDung)
       const nextGroups = await client.groups.list().catch(() => [])
-      setGroups(nextGroups)
+      if (request === groupRequest.current) setGroups(nextGroups)
       setRevision((n) => n + 1)
       return authRes.nguoiDung
     },

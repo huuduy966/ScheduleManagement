@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
-import { addDays } from 'date-fns'
+import { useEffect, useState } from 'react'
+import { loadNotes } from '../features/notes/loadNotes'
 import { PenLine } from 'lucide-react'
 import { Workspace, Confirm, css } from '../components/layout/Workspace'
 import { Button, Input } from '../components/ui/Controls'
@@ -21,66 +21,41 @@ export default function NotesPage() {
   const [remove, setRemove] = useState<NoteDto>()
   const [notice, setNotice] = useState('')
 
-  const loadAll = useCallback(async () => {
+  const [month, setMonth] = useState('')
+  const [retry, setRetry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
     setLoading(true)
     setError('')
-    try {
-      if (client.mode === 'mock') {
-        const [notes, events] = await Promise.all([
-          client.notes.list(),
-          Promise.resolve(client.mockDb?.readable(id) ?? []),
-        ])
-        setNoteRows(notes)
-        setEventRows(events)
-        setLoading(false)
-        return
-      }
-      const now = new Date()
-      const range = {
-        from: addDays(now, -180).toISOString(),
-        to: addDays(now, 180).toISOString(),
-      }
-      const [personalNotes, personalEvents, groupNotesRes, groupEventsRes] = await Promise.all([
-        client.notes.list(),
-        client.events.list(range),
-        Promise.allSettled(groups.map((g) => client.notes.list({ maNhom: g.maNhom }))),
-        Promise.allSettled(groups.map((g) => client.events.list(range, g.maNhom))),
-      ])
-      const events: EventDto[] = [...personalEvents]
-      for (const res of groupEventsRes) {
-        if (res.status === 'fulfilled') events.push(...res.value)
-      }
-      const groupEventNotesRes = await Promise.allSettled(
-        events
-          .filter((e) => e.maNhom != null)
-          .map((e) => client.notes.list({ maSuKien: e.maSuKien })),
+    setNoteRows([])
+    setEventRows([])
+    setEdit(undefined)
+    setRemove(undefined)
+    // Đợi React hoàn tất lượt gắn giao diện, tránh tải hai lần ở StrictMode.
+    Promise.resolve()
+      .then(() =>
+        loadNotes(
+          client,
+          id,
+          groups.map((g) => g.maNhom),
+          month,
+          signal,
+        ),
       )
-      const map = new Map<number, NoteDto>()
-      for (const n of personalNotes) map.set(n.maGhiChu, n)
-      for (const res of groupNotesRes) {
-        if (res.status === 'fulfilled') for (const n of res.value) map.set(n.maGhiChu, n)
-      }
-      for (const res of groupEventNotesRes) {
-        if (res.status === 'fulfilled') for (const n of res.value) map.set(n.maGhiChu, n)
-      }
-      setEventRows(events)
-      setNoteRows(Array.from(map.values()).sort((a, b) => b.maGhiChu - a.maGhiChu))
-    } catch (err) {
-      setError(
-        isProblem(err)
-          ? message(err)
-          : err instanceof Error
-            ? err.message
-            : 'Không thể tải ghi chú.',
-      )
-    } finally {
-      setLoading(false)
-    }
-  }, [client, id, groups])
-
-  useEffect(() => {
-    loadAll()
-  }, [loadAll])
+      .then((data) => {
+        if (signal.aborted) return
+        setNoteRows(data.notes)
+        setEventRows(data.events)
+      })
+      .catch((err) => {
+        if (!signal.aborted) setError(isProblem(err) ? message(err) : 'Không thể tải ghi chú.')
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false)
+      })
+    return () => controller.abort()
+  }, [client, id, groups, month, retry])
 
   const eventsMap = new Map(eventRows.map((e) => [e.maSuKien, e]))
   const groupsMap = new Map(groups.map((g) => [g.maNhom, g]))
@@ -109,9 +84,24 @@ export default function NotesPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        {client.mode === 'api' && (
+          <>
+            <Input
+              label="Tháng sự kiện"
+              type="month"
+              value={month}
+              onChange={(e) => setMonth(e.target.value)}
+            />
+            <small>
+              Ghi chú sự kiện nhóm và danh sách sự kiện theo tháng đã chọn. Để trống để xem 180 ngày
+              trước và sau hôm nay.
+            </small>
+          </>
+        )}
         <div className={css.actions}>
           <Button
             primary
+            disabled={loading || !!error}
             onClick={() => {
               setNotice('')
               setEdit('new')
@@ -122,9 +112,13 @@ export default function NotesPage() {
           </Button>
         </div>
       </section>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error} <Button onClick={() => setRetry((n) => n + 1)}>Thử lại</Button>
+        </p>
+      )}
       {loading && <p role="status">Đang tải ghi chú…</p>}
-      {!loading && !result.length && (
+      {!loading && !error && !result.length && (
         <section>
           {query
             ? 'Không tìm thấy ghi chú.'
@@ -172,9 +166,10 @@ export default function NotesPage() {
           note={edit === 'new' ? undefined : edit}
           events={eventRows}
           close={() => setEdit(undefined)}
-          done={async () => {
+          existing={noteRows}
+          done={(saved) => {
             setEdit(undefined)
-            await loadAll()
+            setNoteRows((rows) => [saved, ...rows.filter((n) => n.maGhiChu !== saved.maGhiChu)])
             setNotice('Đã lưu ghi chú.')
           }}
         />
@@ -186,7 +181,7 @@ export default function NotesPage() {
           accept={async () => {
             try {
               await client.notes.remove(remove.maGhiChu)
-              await loadAll()
+              setNoteRows((rows) => rows.filter((n) => n.maGhiChu !== remove.maGhiChu))
               setNotice('Đã xóa ghi chú.')
             } catch (err) {
               setError(isProblem(err) ? message(err) : 'Không thể xóa ghi chú.')

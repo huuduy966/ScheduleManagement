@@ -47,7 +47,7 @@ export default function GroupsPage() {
       {!maNhom ? (
         <>
           <div className={css.actions}>
-            <Button primary onClick={() => setEditing(true)}>
+            <Button primary disabled={loading} onClick={() => setEditing(true)}>
               <Users size={16} />
               Tạo nhóm
             </Button>
@@ -119,9 +119,7 @@ export default function GroupsPage() {
           )}
         </>
       )}
-      {editing && (
-        <SharingForm group={group} close={() => setEditing(false)} saved={setNotice} />
-      )}
+      {editing && <SharingForm group={group} close={() => setEditing(false)} saved={setNotice} />}
       {remove && group && (
         <Confirm
           title={'Xóa nhóm “' + group.tenNhom + '” và lịch nhóm?'}

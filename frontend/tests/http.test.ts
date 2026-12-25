@@ -24,6 +24,61 @@ const sampleAuth = (access: string, refresh: string) => ({
 })
 
 describe('http client (FE-7.0)', () => {
+  for (const status of [200, 401])
+    test('Bỏ phản hồi refresh ' + status + ' sau khi đổi phiên', async () => {
+      const onSessionUpdate = vi.fn(),
+        onExpired = vi.fn()
+      let finish!: (r: Response) => void
+      const waiting = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      const fetcher = vi.fn<typeof fetch>(async (input) =>
+        String(input).endsWith('/refresh') ? waiting : jsonResponse({}, 401),
+      )
+      const http = createHttpClient({ fetcher, onSessionUpdate, onExpired })
+      http.setTokens(sampleAuth('a', 'r'))
+      const old = http.request('/users/me')
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2))
+      http.setTokens(null)
+      if (status === 401) http.setTokens(sampleAuth('new', 'new-r'))
+      finish(jsonResponse(sampleAuth('late', 'late-r'), status))
+      await expect(old).rejects.toMatchObject({ name: 'AbortError' })
+      expect(http.getTokens()?.accessToken).toBe(status === 401 ? 'new' : undefined)
+      expect(onExpired).not.toHaveBeenCalled()
+      expect(onSessionUpdate).not.toHaveBeenCalled()
+      expect(fetcher).toHaveBeenCalledTimes(2)
+    })
+  test('401 về sau khi đã xoay token không tạo lần refresh thứ hai', async () => {
+    let finish!: (r: Response) => void
+    const waiting = new Promise<Response>((resolve) => {
+      finish = resolve
+    })
+    let count = 0
+    const http = createHttpClient({
+      fetcher: async (input, init) => {
+        if (String(input).endsWith('/refresh')) {
+          count++
+          return jsonResponse(sampleAuth('b', 'r2'))
+        }
+        if (new Headers(init?.headers).get('Authorization') === 'Bearer b')
+          return jsonResponse('ok')
+        return String(input).endsWith('/slow') ? waiting : jsonResponse({}, 401)
+      },
+    })
+    http.setTokens(sampleAuth('a', 'r'))
+    const slow = http.request('/slow')
+    await http.request('/fast')
+    finish(jsonResponse({}, 401))
+    expect(await slow).toBe('ok')
+    expect(count).toBe(1)
+  })
+  test('Bỏ cả dữ liệu thành công của phiên trước', async () => {
+    const http = createHttpClient({ fetcher: async () => jsonResponse({ id: 1 }) })
+    http.setTokens(sampleAuth('a', 'r'))
+    const pending = http.request('/users/me')
+    http.setTokens(null)
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  })
   test('ghép URL không lặp /api và giữ %2B cho offset dương', () => {
     expect(resolveBaseUrl('http://127.0.0.1:8000/api/')).toBe('http://127.0.0.1:8000/api')
     expect(
@@ -147,8 +202,12 @@ describe('http client (FE-7.0)', () => {
 
       const errEmpty = await httpEmpty.request('/events').catch((e: unknown) => e)
       const errHtml = await httpHtml.request('/events').catch((e: unknown) => e)
-      expect(isProblem(errEmpty) && errEmpty.status === status && message(errEmpty).length > 0).toBe(true)
-      expect(isProblem(errHtml) && errHtml.status === status && message(errHtml).length > 0).toBe(true)
+      expect(
+        isProblem(errEmpty) && errEmpty.status === status && message(errEmpty).length > 0,
+      ).toBe(true)
+      expect(isProblem(errHtml) && errHtml.status === status && message(errHtml).length > 0).toBe(
+        true,
+      )
     }
   })
 

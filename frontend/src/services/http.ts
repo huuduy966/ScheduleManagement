@@ -104,12 +104,20 @@ export async function parseProblem(response: Response): Promise<ProblemDetails> 
 
 export function createHttpClient(config: HttpClientConfig = {}) {
   const baseUrl = resolveBaseUrl(config.baseUrl)
-  const fetcher = config.fetcher ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
+  const fetcher =
+    config.fetcher ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
   let tokens: SessionTokens | null = null
   let refreshing: Promise<AuthResponse> | null = null
+  // Chỉ đổi phiên khi đăng nhập hoặc đăng xuất. Refresh chỉ xoay cặp token.
+  let session = 0
 
   function setTokens(next: SessionTokens | null) {
+    session++
+    refreshing = null
     tokens = next ? { ...next } : null
+  }
+  function assertCurrent(start: number) {
+    if (start !== session) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
   }
   function getTokens() {
     return tokens ? { ...tokens } : null
@@ -118,6 +126,7 @@ export function createHttpClient(config: HttpClientConfig = {}) {
   async function doRefresh(): Promise<AuthResponse> {
     if (!tokens?.refreshToken) throw fallbackProblem(401)
     if (!refreshing) {
+      const start = session
       const currentRefresh = tokens.refreshToken
       refreshing = (async () => {
         const response = await fetcher(buildUrl(baseUrl, '/auth/refresh'), {
@@ -127,22 +136,32 @@ export function createHttpClient(config: HttpClientConfig = {}) {
         })
         if (!response.ok) throw await parseProblem(response)
         const data = (await response.json()) as AuthResponse
-        setTokens({
+        assertCurrent(start)
+        tokens = {
           accessToken: data.accessToken,
           refreshToken: data.refreshToken,
           hetHanLuc: data.hetHanLuc,
-        })
+        }
         config.onSessionUpdate?.(data)
         return data
-      })().finally(() => {
-        refreshing = null
-      })
+      })()
+        .catch((error) => {
+          assertCurrent(start)
+          setTokens(null)
+          config.onExpired?.()
+          throw error
+        })
+        .finally(() => {
+          if (start === session) refreshing = null
+        })
     }
     return refreshing
   }
 
   async function request<T>(path: string, options: HttpOptions = {}, retried = false): Promise<T> {
     const method = options.method ?? 'GET'
+    const start = session
+    const sent = tokens
     const auth = options.auth !== false
     const headers: Record<string, string> = {}
     if (options.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -157,10 +176,12 @@ export function createHttpClient(config: HttpClientConfig = {}) {
         signal: options.signal,
       })
     } catch (error) {
+      assertCurrent(start)
       if (error instanceof DOMException && error.name === 'AbortError') throw error
       throw new Error('Mất kết nối tới máy chủ.')
     }
 
+    assertCurrent(start)
     const canRefresh =
       response.status === 401 &&
       auth &&
@@ -170,19 +191,21 @@ export function createHttpClient(config: HttpClientConfig = {}) {
       Boolean(tokens?.refreshToken)
 
     if (canRefresh) {
-      try {
-        await doRefresh()
-      } catch (refreshError) {
-        setTokens(null)
-        config.onExpired?.()
-        throw refreshError
-      }
+      // 401 đến muộn có thể thuộc về token đã được thay thế.
+      if (sent === tokens) await doRefresh()
+      assertCurrent(start)
       return request<T>(path, options, true)
     }
 
-    if (!response.ok) throw await parseProblem(response)
+    if (!response.ok) {
+      const problem = await parseProblem(response)
+      assertCurrent(start)
+      throw problem
+    }
     if (response.status === 204) return undefined as T
-    return (await response.json()) as T
+    const result = await response.json()
+    assertCurrent(start)
+    return result as T
   }
 
   return { baseUrl, getTokens, setTokens, request }
