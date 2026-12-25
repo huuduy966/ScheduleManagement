@@ -14,7 +14,7 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Bản FE-5b dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+Bản FE-5c dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
 
 - Muốn xem đúng tuần Astral, bấm bánh răng cạnh tên ở cuối thanh bên rồi chọn **Mở tuần mẫu 14–20/12/2026**. Nút **Hôm nay** đưa bạn về ngày thực. Chỉ bài kiểm thử ảnh cố định đồng hồ lúc 13:25.
 - Thử **Kỳ trước** từ tuần mẫu để xem ngày 09/12 có năm lịch trùng, một ca trực qua đêm và hai lịch ngoài giờ. Chuyển sang **Tháng** để thử nút **+n** và lịch nghỉ kéo dài từ 31/12 tới hết 01/01.
@@ -31,6 +31,14 @@ Giờ nhập trên lưới luôn theo GMT+7. Tên múi giờ lưu kèm sự ki�
 - Trên màn hình cảm ứng, vuốt để cuộn hoặc giữ khoảng 350 ms rồi kéo. Đưa con trỏ sát mép để tự cuộn. Với chuột, di chuyển dưới 6 px vẫn là click.
 - Bước kéo là 15 phút. Dời thẻ giữ nguyên thời lượng, kể cả thẻ 10 phút hoặc qua đêm. Để nhập chính xác từng phút, mở thẻ rồi chọn **Chỉnh sửa**. Thẻ chỉ xem, thẻ cả ngày và nút gom nhiều lịch không có tay kéo.
 
+## Thử chuyển cảnh Astral
+
+Mở Tuần, chọn ngày có sự kiện rồi chuyển Ngày → Tháng → Tuần. Bấm đổi hướng ngay khi thẻ còn di chuyển. Lưới nhận thao tác ở vị trí đích, còn lớp chuyển cảnh chỉ để hiển thị. Khi đổi Ngày ↔ Tuần, lịch giữ vùng giờ đang xem. Bấm thẻ sát cạnh phải để xem hộp chi tiết tự chọn phía còn trống.
+
+Thử nút mặt trăng ở góc phải rồi bật giảm chuyển động của hệ điều hành. Trình duyệt hỗ trợ View Transitions sẽ mở vòng tròn từ nút đổi theme. Khi giảm chuyển động hoặc thiếu hỗ trợ, màu đổi ngay. Quỹ đạo đánh dấu ngày chọn, sao chổi chỉ giờ hiện tại và cung nhỏ trên thẻ đánh dấu lịch kế tiếp trong ngày sau khi lọc.
+
+Để thử đổi tốc độ ngay lúc bảo vệ, sửa `--duration-week-month` trong `src/styles/motion.css` từ `475ms` sang `800ms`, sau đó chuyển Tuần ↔ Tháng. Đặt `0ms` để bỏ riêng hiệu ứng đó. Web Animations đọc các biến khi bắt đầu mỗi lần đổi, CSS phụ trách hiệu ứng trang trí.
+
 ## Muốn sửa một chỗ thì mở tệp nào?
 
 | Cần thay | Mở trong `src/` |
@@ -38,6 +46,10 @@ Giờ nhập trên lưới luôn theo GMT+7. Tên múi giờ lưu kèm sự ki�
 | Nền bên trái và nút Tạo mới | `styles/themes/light.css` hoặc `dark.css`, tìm `--bg-sidebar` và `--color-primary` |
 | Bo góc thẻ, chiều cao mỗi giờ | `styles/dimensions.css`, sửa `--radius-event` và `--hour-height` |
 | Tốc độ đóng mở thanh bên | `styles/motion.css`, sửa `--duration-sidebar` |
+| Thời lượng, đường cong, đọc biến cho Web Animations | `styles/motion.css`, `styles/motion.ts` |
+| Ghép thẻ theo mã sự kiện và ngày của đoạn, hủy chuyển cảnh | `features/calendar/calendarMotion.ts` và `flight.module.css` |
+| Quỹ đạo, sao chổi, cung lịch kế tiếp | `components/astral/CalendarSky.tsx` và `calendarSky.module.css` |
+| Nhật thực đổi theme và vị trí hộp chi tiết | `hooks/useTheme.ts`, `components/ui/dialogMotion.ts` |
 | Bầu trời và lời chào | `components/astral/AstralSky/` |
 | Vị trí nút, hồ sơ, bộ lọc | `components/layout/Toolbar.tsx`, `Sidebar.tsx` và các tệp CSS cùng thư mục |
 | Ngày được chọn và chế độ xem | `features/calendar/useCalendar.ts` |
@@ -65,6 +77,8 @@ Máy chưa có Chromium có thể chạy `npx playwright install chromium`. Đ�
   try { npm run e2e -- --grep F2.1 } finally { $env:TEST_BUILD = $previous }
 }
 ```
+
+Để chạy riêng phần chuyển cảnh, dùng `npm run e2e -- e2e/motion.spec.ts`. Biến `ASTRAL_PROOF` chỉ định thư mục lưu ảnh. Mặc định tắt video, chỉ bật khi đặt riêng `ASTRAL_VIDEO=1`.
 
 ## Thử nhanh trước khi đưa vào màn hình
 

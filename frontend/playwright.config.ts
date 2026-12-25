@@ -16,7 +16,7 @@ export default defineConfig({
     timezoneId: 'Asia/Ho_Chi_Minh',
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
-    video: process.env.ASTRAL_PROOF ? 'on' : 'off',
+    video: process.env.ASTRAL_VIDEO === '1' ? 'on' : 'off',
   },
   webServer: {
     command: preview ? 'npm run preview' : 'npm run dev -- --port 5174',

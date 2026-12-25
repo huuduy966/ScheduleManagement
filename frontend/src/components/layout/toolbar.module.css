@@ -42,9 +42,24 @@
   font-weight: 500;
 }
 .heading p {
+  animation: caption var(--duration-period) var(--ease-calendar);
   font-size: 12px;
   margin-top: 2px;
   color: var(--text-secondary);
+}
+@keyframes caption {
+  from {
+    opacity: 0.1;
+    translate: 0 4px;
+  }
+}
+.theme svg {
+  animation: turn var(--duration-icon) var(--ease-sidebar);
+}
+@keyframes turn {
+  from {
+    transform: rotate(-45deg) scale(0.86);
+  }
 }
 .toolbar small {
   color: var(--text-accent);

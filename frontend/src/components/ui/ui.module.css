@@ -162,6 +162,42 @@
 .dialog::backdrop {
   background: var(--scrim);
 }
+.dialog[data-enter] {
+  max-height: calc(100dvh - 32px);
+  animation: unfold var(--duration-detail) var(--ease-calendar);
+}
+.dialog[data-enter='create'] {
+  animation-duration: var(--duration-create);
+}
+.dialog[data-closing] {
+  pointer-events: none;
+  animation: none;
+}
+.dialog[data-enter]::backdrop {
+  animation: dim var(--duration-hover) ease-out;
+  transition: opacity var(--duration-close);
+}
+.dialog[data-closing]::backdrop {
+  opacity: 0;
+}
+@keyframes dim {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translateY(6px);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.008);
+  }
+  to {
+    transform: none;
+  }
+}
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

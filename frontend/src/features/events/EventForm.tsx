@@ -141,6 +141,7 @@ export function EventForm({
   }
   return (
     <Dialog
+      enter={quick ? 'create' : undefined}
       label={item ? 'Chỉnh sửa sự kiện' : full ? 'Tạo sự kiện' : 'Tạo nhanh'}
       onClose={cancel}
     >

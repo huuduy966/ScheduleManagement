@@ -2,17 +2,26 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Undo2, X } from 'lucide-react'
 import { Button, IconButton } from './Controls'
 import css from './ui.module.css'
+import { followAnchor, closeDetail } from './dialogMotion'
 
-type ModalProps = { children: ReactNode; onClose: () => void; label: string; className?: string }
+type ModalProps = {
+  children: ReactNode
+  onClose: () => void
+  label: string
+  className?: string
+  enter?: 'create' | 'detail'
+}
 // Chỉ gắn khi mở. Dialog gốc giới hạn tương tác với phần còn lại của trang.
-export function Modal({ children, label, className, onClose }: ModalProps) {
+export function Modal({ children, label, className, onClose, enter }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const element = ref.current!
     const previous = document.activeElement
     element.showModal()
+    const stop = enter && followAnchor(element, previous)
     element.querySelector<HTMLElement>('[data-initial]')?.focus()
     return () => {
+      stop?.()
       element.close()
       // Đợi cả hai lớp gỡ xong khi xác nhận bỏ nháp đóng luôn form.
       queueMicrotask(() => {
@@ -20,9 +29,10 @@ export function Modal({ children, label, className, onClose }: ModalProps) {
           previous.focus({ preventScroll: true })
       })
     }
-  }, [])
+  }, [enter])
   return (
     <dialog
+      data-enter={enter}
       aria-label={label}
       ref={ref}
       className={className ?? css.dialog}
@@ -54,14 +64,20 @@ export function Modal({ children, label, className, onClose }: ModalProps) {
     </dialog>
   )
 }
-export function Dialog({ label, onClose, children }: ModalProps) {
+export function Dialog({ label, onClose, children, enter }: ModalProps) {
+  const body = useRef<HTMLDivElement>(null)
+  function dismiss() {
+    const dialog = body.current?.closest('dialog')
+    if (dialog && enter === 'detail') closeDetail(dialog, onClose)
+    else onClose()
+  }
   return (
-    <Modal label={label} onClose={onClose}>
-      <div className={css.body}>
+    <Modal label={label} onClose={dismiss} enter={enter}>
+      <div className={css.body} ref={body}>
         <h2>{label}</h2>
         {children}
         <div className={css.dismiss}>
-          <IconButton label="Đóng" onClick={onClose}>
+          <IconButton label="Đóng" onClick={dismiss}>
             <X size={18} />
           </IconButton>
         </div>

@@ -26,7 +26,7 @@ export function Toolbar({ calendar: c, toggle, expanded, search }: Props) {
       </div>
       <div className={css.heading}>
         <h1>{monthTitle(c.date)}</h1>
-        <p>{c.period}</p>
+        <p key={c.period}>{c.period}</p>
       </div>
       <small>Dữ liệu mẫu</small>
       <div className={css.search}>

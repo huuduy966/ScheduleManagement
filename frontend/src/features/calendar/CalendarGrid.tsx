@@ -10,6 +10,7 @@ import type { Slot } from '../events/draft'
 import { useEventDrag } from './useEventDrag'
 import { editMode } from './drag'
 import { createPortal } from 'react-dom'
+import { OrbitLine, TimeComet, UpcomingArc } from '../../components/astral/CalendarSky'
 import css from './grid.module.css'
 type Props = {
   calendar: Calendar
@@ -21,38 +22,8 @@ const hours = Array.from({ length: 24 }, (_, i) => i)
 function DayHeading({ day, selected }: { day: Date; selected: boolean }) {
   return (
     <div className={css.label} data-active={selected}>
-      {weekday(day)} <strong>{day.getDate()}</strong>
+      {weekday(day)} <strong data-heading={dayKey(day)}>{day.getDate()}</strong>
     </div>
-  )
-}
-function Orbit() {
-  return (
-    <svg className={css.orbit} viewBox="0 0 1120 57" preserveAspectRatio="none" aria-hidden>
-      <path
-        d="M0 34 C120 55 1040 57 1120 37"
-        stroke="currentColor"
-        fill="none"
-        strokeWidth=".6"
-        opacity=".52"
-      />
-      {[119, 245, 363, 621, 770, 994].map((x, i) => (
-        <circle key={x} cx={x} cy={[43, 46, 49, 50, 48, 45][i]} r="1.4" />
-      ))}
-      <circle cx="445" cy="50" r="5" opacity=".22" />
-      <circle cx="445" cy="50" r="2" />
-      <text x="190" y="18">
-        ✦
-      </text>
-      <text x="364" y="36">
-        ✦
-      </text>
-      <text x="700" y="19">
-        ✦
-      </text>
-      <text x="960" y="42">
-        ✦
-      </text>
-    </svg>
   )
 }
 
@@ -60,8 +31,18 @@ function describe(e: CalendarItem) {
   return [e.tieuDe, calendarName(e.maNhom), timeLabel(e)].join(', ')
 }
 function MonthView({ calendar: c, show, more }: Props & { more: More }) {
+  const panel = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const root = panel.current!
+    const cell = root.querySelector<HTMLElement>('[data-active="true"]')
+    if (!cell) return
+    const bounds = root.getBoundingClientRect(),
+      rect = cell.getBoundingClientRect()
+    if (rect.top < bounds.top || rect.bottom > bounds.bottom)
+      root.scrollTop += rect.top - bounds.top - (bounds.height - rect.height) / 2
+  }, [c.date])
   return (
-    <section aria-label="Lưới lịch" className={css.month}>
+    <section aria-label="Lưới lịch" className={css.month} ref={panel}>
       {monthDays(c.date).map((day) => {
         const items = c.visible.filter((e) => onDay(e, day))
         return (
@@ -69,6 +50,7 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
             key={dayKey(day)}
             data-active={isSameDay(day, c.date)}
             data-outside={!isSameMonth(day, c.date)}
+            data-column=""
             data-date={dayKey(day)}
           >
             <button
@@ -78,7 +60,8 @@ function MonthView({ calendar: c, show, more }: Props & { more: More }) {
                 c.setView('Ngày')
               }}
             >
-              <span>{weekday(day)}</span> <strong>{day.getDate()}</strong>
+              <span>{weekday(day)}</span>{' '}
+              <strong data-heading={dayKey(day)}>{day.getDate()}</strong>
             </button>
             {items.slice(0, 2).map((e) => (
               <button
@@ -176,7 +159,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
   useLayoutEffect(() => {
     const el = panel.current!
     el.scrollTop = 7 * parseFloat(getComputedStyle(el).getPropertyValue('--hour-height'))
-  }, [c.view])
+  }, [])
   useLayoutEffect(() => {
     const el = panel.current
     if (!el) return
@@ -231,6 +214,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
       >
         <strong>{event.tieuDe}</strong>
         {!event.allDay && <span>{timeLabel(event)}</span>}
+        {event === c.next && <UpcomingArc />}
       </button>
     )
   }
@@ -257,7 +241,11 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
           {days.map((d) => (
             <DayHeading key={d.getTime()} day={d} selected={isSameDay(d, c.date)} />
           ))}
-          <Orbit />
+          <OrbitLine
+            key={dayKey(days[0])}
+            index={days.findIndex((day) => isSameDay(day, c.date))}
+            days={days.length}
+          />
         </div>
         <div className={css.all} data-all-day="">
           <div>Cả ngày</div>
@@ -301,6 +289,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
             <div
               key={dayKey(day)}
               className={css.day}
+              data-column=""
               data-date={dayKey(day)}
               data-active={isSameDay(day, c.date)}
               data-weekend={isWeekend(day)}
@@ -346,7 +335,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
                 )
               })}
               {marker(day)}
-              {isSameDay(day, today) && <i aria-hidden>✦</i>}
+              {isSameDay(day, today) && <TimeComet tail={!isSameDay(day, days[0])} />}
             </div>
           ))}
           {includesToday && (
@@ -370,7 +359,9 @@ export function CalendarGrid(props: Props) {
   const View = props.calendar.view === 'Tháng' ? MonthView : TimeGrid
   return (
     <>
-      <View {...props} more={more} />
+      <div ref={props.calendar.stage} className={css.stage} data-grid-stage="">
+        <View {...props} more={more} />
+      </div>
       {list && entries.length > 0 && (
         <Dialog
           label={'Lịch ngày ' + format(list.date, 'dd/MM/yyyy')}

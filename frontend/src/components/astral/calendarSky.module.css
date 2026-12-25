@@ -1,0 +1,173 @@
+.orbit,
+.comet,
+.arc {
+  position: absolute;
+  pointer-events: none;
+}
+.orbit {
+  inset: 0 0 0 var(--axis-width);
+  color: var(--color-orbit);
+}
+.orbit svg {
+  width: 100%;
+  height: 100%;
+}
+.orbit path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.75;
+  opacity: 0.5;
+  animation: trace var(--duration-orbit) var(--ease-calendar);
+}
+@keyframes trace {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.orbit b,
+.orbit span {
+  position: absolute;
+  translate: -50% -50%;
+  width: 3px;
+  height: 3px;
+  background: currentColor;
+  border-radius: 50%;
+  opacity: 0.55;
+}
+.orbit span {
+  width: 6px;
+  height: 6px;
+  opacity: 1;
+  border: 1px solid var(--bg-calendar);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, currentColor 18%, transparent),
+    0 0 12px currentColor;
+}
+.orbit:before,
+.orbit:after {
+  content: '✦  ·';
+  position: absolute;
+  top: 48%;
+  left: 27%;
+  color: currentColor;
+  opacity: 0.56;
+  font-size: 10px;
+}
+.orbit:after {
+  left: 84%;
+  top: 58%;
+  font-size: 8px;
+}
+.comet {
+  top: var(--now-y);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  height: 1px;
+  color: var(--color-orbit);
+  background: linear-gradient(
+    to right,
+    currentColor,
+    color-mix(in srgb, currentColor 55%, transparent)
+  );
+  transform-origin: left;
+  animation: line var(--duration-comet) var(--ease-calendar);
+}
+.comet svg {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: -9px;
+  top: -9px;
+  filter: drop-shadow(0 0 4px currentColor);
+  animation: arrival var(--duration-comet) var(--ease-calendar);
+}
+.comet:before {
+  content: '';
+  position: absolute;
+  inset: -14px auto auto -14px;
+  width: 28px;
+  height: 28px;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, currentColor 27%, transparent),
+    transparent 70%
+  );
+  animation: pulse var(--duration-glow) ease-in-out infinite alternate;
+}
+.comet[data-tail='true']:after {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: -0.5px;
+  width: 82px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+@keyframes line {
+  from {
+    opacity: 0;
+    scale: 0.1 1;
+  }
+}
+@keyframes arrival {
+  from {
+    opacity: 0;
+    transform: translateX(-46px) scale(0.65) rotate(-45deg);
+  }
+  64% {
+    opacity: 1;
+    transform: scale(1.32);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes pulse {
+  from {
+    opacity: 0.45;
+    scale: 0.8;
+  }
+  to {
+    opacity: 1;
+    scale: 1.16;
+  }
+}
+.arc {
+  right: 0;
+  top: 0;
+  width: min(64px, 49%);
+  height: 100%;
+  color: var(--mark);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 0.85;
+  mask-image: linear-gradient(to right, transparent, currentColor 60%);
+}
+.arc path:first-child {
+  opacity: 0.46;
+}
+.arc path:nth-child(2) {
+  opacity: 0.18;
+}
+.spark {
+  fill: currentColor;
+  stroke: none;
+  offset-path: path('M12 59 C28 40 58 37 56 -11');
+  offset-rotate: 0deg;
+  offset-distance: 74%;
+  transition: offset-distance var(--duration-arc) var(--ease-calendar);
+}
+button:is(:hover, :focus-visible) .spark {
+  offset-distance: 44%;
+}
+@media (max-width: 700px) {
+  .orbit:before,
+  .orbit:after {
+    display: none;
+  }
+}

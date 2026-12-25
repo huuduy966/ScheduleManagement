@@ -13,6 +13,7 @@ import { type CalendarId } from '../../mocks/fixtures'
 import type { MockCalendar } from '../../mocks/eventService'
 import { dayKey, localParts, visibleRange, type View } from './calendarDates'
 import { useTimeChange } from './useTimeChange'
+import { useCalendarMotion } from './calendarMotion'
 import { project, type CalendarItem } from './calendarLayout'
 import { isProblem, message } from '../../services/eventService'
 export { clock, timeLabel, monthDays, views } from './calendarDates'
@@ -29,8 +30,8 @@ export function useCalendar(db: MockCalendar, user: number) {
   const local = localParts(instant)
   const today = parseISO(local.day)
   const now = local.minutes
-  const [date, setDate] = useState(today)
-  const [view, setView] = useState<View>(() =>
+  const [date, updateDate] = useState(today)
+  const [view, updateView] = useState<View>(() =>
     matchMedia('(max-width:719px)').matches ? 'Ngày' : 'Tuần',
   )
   const [hidden, setHidden] = useState<CalendarId[]>([])
@@ -70,6 +71,17 @@ export function useCalendar(db: MockCalendar, user: number) {
     }
   }, [from, to, key, personal, groups])
   const ready = result?.key === key
+  const { stage, capture } = useCalendarMotion(date, view, ready && !result.error, hidden)
+  function setDate(next: Date) {
+    if (isSameDay(date, next)) return
+    capture()
+    updateDate(next)
+  }
+  function setView(next: View) {
+    if (view === next) return
+    capture()
+    updateView(next)
+  }
   const visible = ready ? result.items.filter((e) => !hidden.includes(e.maNhom)) : []
   const next = visible.find(
     (item) => !item.allDay && isSameDay(item.date, today) && item.start > now,
@@ -110,6 +122,7 @@ export function useCalendar(db: MockCalendar, user: number) {
   }, [clear, reload])
 
   return {
+    stage,
     change,
     canEdit,
     date,

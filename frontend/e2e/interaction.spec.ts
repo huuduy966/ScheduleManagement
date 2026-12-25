@@ -28,6 +28,7 @@ test('F5.2 click nhẹ, chuyển ngày, đổi hai mép, sửa lại bằng form
   await page.mouse.up()
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const col = await box(grid(page).locator('[data-date="2026-12-18"]').last())
   const hour = col.height / 24
   const start = await grab(page, 6)

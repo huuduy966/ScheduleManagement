@@ -54,7 +54,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
   }
   if (!current)
     return (
-      <Dialog label={item.tieuDe} onClose={close}>
+      <Dialog label={item.tieuDe} onClose={close} enter="detail">
         {failed ? (
           <Button
             onClick={() => {
@@ -108,7 +108,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
       </Dialog>
     )
   return (
-    <Dialog label={current.tieuDe} onClose={close}>
+    <Dialog label={current.tieuDe} onClose={close} enter="detail">
       <div className={css.details}>
         <div className={css.line}>
           <CalendarDays size={16} />

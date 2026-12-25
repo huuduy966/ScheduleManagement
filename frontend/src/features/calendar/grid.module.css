@@ -1,3 +1,11 @@
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+  border-radius: var(--radius-calendar);
+}
 .panel,
 .month {
   min-height: 0;
@@ -91,17 +99,6 @@
   background: var(--color-orbit);
   border: 1px solid var(--bg-calendar);
   border-radius: 50%;
-}
-.orbit {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  color: var(--color-orbit);
-  fill: currentColor;
-  opacity: 0.58;
-  pointer-events: none;
-  font-size: 9px;
 }
 .all {
   top: var(--calendar-header-height);
@@ -221,29 +218,6 @@
   );
   justify-content: center;
 }
-.event[data-next='true']:after {
-  content: '✦';
-  color: var(--mark);
-  position: absolute;
-  right: 4px;
-  top: 2px;
-}
-.event[data-next='true']:before {
-  content: '';
-  position: absolute;
-  width: 150px;
-  height: 84px;
-  right: 1%;
-  top: -28px;
-  border: 1px solid var(--mark);
-  border-radius: 50%;
-  opacity: 0.3;
-  transform: rotate(-27deg);
-  box-shadow:
-    0 6px 0 var(--fill),
-    0 7px 0 var(--mark);
-  pointer-events: none;
-}
 .all .event {
   position: relative;
   inset: auto;
@@ -253,8 +227,7 @@
   padding: 3px 8px;
   height: 100%;
 }
-.line,
-.day i {
+.line {
   position: absolute;
   top: var(--now-y);
   left: 0;
@@ -280,15 +253,6 @@
   width: var(--axis-width);
   text-align: right;
   padding-right: 9px;
-}
-.day i {
-  height: 1px;
-  background: var(--color-orbit);
-  z-index: 2;
-  font: normal 18px/0 var(--font-body);
-  text-indent: -8px;
-  color: var(--color-orbit);
-  text-shadow: 0 0 9px var(--color-orbit);
 }
 .month {
   display: grid;
@@ -544,9 +508,6 @@
   }
 }
 @media (max-width: 700px) {
-  .orbit text {
-    display: none;
-  }
   .axis div {
     padding-top: 5px;
   }

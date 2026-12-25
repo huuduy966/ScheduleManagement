@@ -179,7 +179,10 @@ export function useEventDrag(
       y = event.clientY
       const drop = active ? destination() : undefined
       stop()
-      if (drop?.slot) create(drop.slot)
+      if (drop?.slot) {
+        el.focus({ preventScroll: true })
+        create(drop.slot)
+      }
       if (segment && drop?.item && drop.item !== segment.event)
         void change.move(segment.event, drop.item)
     }
