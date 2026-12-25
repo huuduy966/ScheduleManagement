@@ -1,5 +1,6 @@
 """Truy vấn dữ liệu cá nhân, không commit giao dịch."""
 from sqlalchemy import DateTime, delete, func, or_, select
+from app.models.enums import TrangThaiDongBo
 from app.models.event import EventAllowedViewer, ScheduleEvent
 from app.models.note import WorkNote
 from app.models.user import User
@@ -82,3 +83,35 @@ def list_event_notes(db, event_id):
         .where(WorkNote.ma_su_kien == event_id)
         .order_by(WorkNote.ma_ghi_chu)
     ).all()
+
+
+def list_events_for_sync_push(
+    db, *, user_id: int, group_id: int | None
+) -> list[ScheduleEvent]:
+    pending_statuses = (
+        TrangThaiDongBo.NoiBo,
+        TrangThaiDongBo.ChoDongBo,
+        TrangThaiDongBo.LoiDongBo,
+    )
+    stmt = select(ScheduleEvent).where(
+        ScheduleEvent.trang_thai_dong_bo.in_(pending_statuses)
+    )
+    if group_id is None:
+        stmt = stmt.where(
+            ScheduleEvent.ma_nguoi_tao == user_id,
+            ScheduleEvent.ma_nhom.is_(None),
+        )
+    else:
+        stmt = stmt.where(ScheduleEvent.ma_nhom == group_id)
+    return list(db.scalars(stmt.order_by(ScheduleEvent.ma_su_kien)).all())
+
+
+def find_event_by_google_id(
+    db, calendar_id: str, google_event_id: str
+) -> ScheduleEvent | None:
+    return db.scalar(
+        select(ScheduleEvent).where(
+            ScheduleEvent.ma_lich_google == calendar_id,
+            ScheduleEvent.ma_su_kien_google == google_event_id,
+        )
+    )

@@ -44,7 +44,7 @@ def personal_calendar(db: Session, user_id: int) -> tuple[str, GoogleCalendarAda
     if user is None:
         raise AppError(401)
     if not (user.ma_tk_google and user.ma_lich_google and user.refresh_token):
-        raise AppError(409)
+        raise AppError("CHUA_LIEN_KET_GOOGLE")
     if not settings.GOOGLE_SYNC_ENABLED:
         raise AppError("LOI_GOOGLE")
     try:

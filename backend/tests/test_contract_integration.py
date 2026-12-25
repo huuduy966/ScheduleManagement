@@ -1,4 +1,4 @@
-"""Hợp đồng của 26 thao tác (15 đường dẫn) đã triển khai theo mục 2.3.2 (chưa gồm API-16)."""
+"""Hợp đồng của đủ 27 thao tác (16 đường dẫn) theo mục 2.3.2."""
 import re
 
 from app.main import create_app
@@ -19,12 +19,12 @@ ROUTES = {
     '/groups/{maNhom}/sharing': {'patch': 200},
     '/groups/{maNhom}/members': {'get': 200, 'post': 201},
     '/groups/{maNhom}/members/{maND}': {'delete': 204},
+    '/sync/google': {'post': 200},
 }
 
 
-def test_26_operations_and_public_routes():
+def test_27_operations_and_public_routes():
     spec = create_app().openapi()
-    assert '/api/sync/google' not in spec['paths']
     ids = set()
     public = set()
     for route, methods in ROUTES.items():
@@ -43,9 +43,10 @@ def test_26_operations_and_public_routes():
             expected_params = re.findall(r'\{([^}]+)\}', route)
             if expected_params:
                 assert parameters == expected_params
-    assert len(ids) == 26
+    assert len(ids) == 27
     assert public == {('post', '/auth/' + name) for name in ('login', 'register', 'refresh')}
     assert spec['paths']['/api/events/{maSuKien}/viewers']['put']['tags'] == ['Groups']
+    assert spec['paths']['/api/sync/google']['post']['tags'] == ['Sync']
 
 
 def test_update_requires_title_and_one_complete_interval():
