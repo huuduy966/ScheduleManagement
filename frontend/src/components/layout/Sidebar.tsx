@@ -12,7 +12,9 @@ import {
 import { AstralSky } from '../astral/AstralSky'
 import { Button, Checkbox, IconButton } from '../ui/Controls'
 import type { CalendarItem } from '../../features/calendar/calendarLayout'
-import { calendars, palette } from '../../mocks/fixtures'
+import { palette } from '../../mocks/fixtures'
+import { useSession } from '../../features/auth/SessionProvider'
+import { useNavigate } from 'react-router'
 import { MiniCalendar } from '../../features/calendar/MiniCalendar'
 import { timeLabel, type Calendar } from '../../features/calendar/useCalendar'
 import css from './sidebar.module.css'
@@ -20,9 +22,21 @@ import css from './sidebar.module.css'
 type Props = { calendar: Calendar; close?: () => void; show: (name: string | CalendarItem) => void }
 export function Sidebar({ calendar: c, close, show }: Props) {
   const { next, now } = c
+  const { user, mode } = useSession()
+  const navigate = useNavigate()
+  const fullName = user?.hoTen ?? ''
+  const firstName = fullName.split(' ').at(-1) || 'bạn'
+  const initials = fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(-2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+
   return (
     <aside className={css.sidebar}>
-      <AstralSky minutes={now} name={c.user === 101 ? 'Khánh' : String(c.user)} />
+      <AstralSky minutes={now} name={firstName} />
       <div className={css.scroll}>
         <div className={css.create}>
           <Button primary onClick={() => show('Tạo mới')}>
@@ -67,15 +81,10 @@ export function Sidebar({ calendar: c, close, show }: Props) {
               <Plus size={15} />
             </IconButton>
           </div>
-          {calendars
-            .filter(
-              (g) =>
-                g.maNhom === null ||
-                c.db.canManage(c.user, g.maNhom) ||
-                c.db.member(c.user, g.maNhom),
-            )
+          {c.calendars
+            .filter((g) => c.canShowInSidebar(g.maNhom))
             .map((item) => (
-              <div key={item.name} data-color={palette(item.maNhom)}>
+              <div key={String(item.maNhom ?? 'personal')} data-color={palette(item.maNhom)}>
                 <Checkbox
                   label={item.name}
                   checked={!c.hidden.includes(item.maNhom)}
@@ -96,10 +105,18 @@ export function Sidebar({ calendar: c, close, show }: Props) {
         )}
       </div>
       <footer>
-        <span>{c.user === 101 ? 'MK' : c.user}</span>
+        <span>{initials}</span>
         <div>
-          <span>{c.user === 101 ? 'Minh Khánh' : 'Tài khoản ' + c.user}</span>
-          <small>{c.user === 101 ? 'Sinh viên · ĐH KHTN' : 'Dữ liệu mẫu'}</small>
+          <button onClick={() => navigate('/profile')} aria-label="Hồ sơ">
+            {fullName}
+          </button>
+          <small>
+            {mode === 'api'
+              ? user?.email
+              : c.user === 101
+                ? 'Sinh viên · ĐH KHTN'
+                : 'Dữ liệu mẫu'}
+          </small>
         </div>
         <IconButton label="Cài đặt" onClick={() => show('Cài đặt')}>
           <Settings size={16} />

@@ -11,11 +11,11 @@ import { useNarrow } from '../hooks/useNarrow'
 import { useCalendar } from '../features/calendar/useCalendar'
 import { CalendarGrid } from '../features/calendar/CalendarGrid'
 import type { CalendarItem } from '../features/calendar/calendarLayout'
-import { createMock } from '../mocks/eventService'
+import { useSession } from '../features/auth/SessionProvider'
+import { useNavigate } from 'react-router'
 import { QuickCreate } from '../features/events/EventForm'
 import { EventDetails } from '../features/events/EventDetails'
 import type { Slot } from '../features/events/draft'
-import { fixtures } from '../mocks/fixtures'
 import '../features/calendar/colors.css'
 import css from './calendar.module.css'
 
@@ -26,29 +26,24 @@ function initialSidebar() {
     return true
   }
 }
-const hints: Record<string, string> = {
-  'Ghi chú': 'Chức năng ghi chú sẽ có ở FE-6.',
-  'Nhóm của tôi': 'Các lịch bạn được xem nằm ở thanh bên. Quản lý thành viên sẽ có ở FE-6.',
-  'Đồng bộ': 'Lịch mẫu chưa kết nối với Google Calendar.',
-  'Thêm lịch': 'Bạn có thể bật hoặc tắt từng lịch mẫu bên dưới. Quản lý nhóm sẽ có ở FE-6.',
-}
+
 export default function CalendarPage() {
-  const [db] = useState(() => createMock(fixtures()))
-  const [user, setUser] = useState(101)
-  if ((import.meta.env.VITE_DATA_SOURCE || 'mock') !== 'mock')
-    return <p role="alert">Bản thử chỉ hỗ trợ VITE_DATA_SOURCE=mock. Chưa thể đọc dữ liệu thật.</p>
-  return <Session key={user} db={db} user={user} setUser={setUser} />
+  const { id: user } = useSession()
+  return <Session key={user} user={user} />
 }
-function Session({
-  db,
-  user,
-  setUser,
-}: {
-  db: ReturnType<typeof createMock>
-  user: number
-  setUser: (id: number) => void
-}) {
-  const calendar = useCalendar(db, user)
+
+function Session({ user }: { user: number }) {
+  const { mode, client, groups, refreshGroups, switchUser, logout } = useSession()
+  const handleExpired = useCallback(() => {
+    if (mode === 'api') logout('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
+  }, [mode, logout])
+  const calendar = useCalendar(client.mockDb ?? null, user, {
+    client,
+    groupList: groups,
+    refreshGroups,
+    onExpired: handleExpired,
+  })
+  const navigate = useNavigate()
   const { change } = calendar
   const { undo, clear } = change
   const narrow = useNarrow()
@@ -65,6 +60,9 @@ function Session({
   useEffect(() => {
     if (!narrow) setDrawer(false)
   }, [narrow])
+  useEffect(() => {
+    if (change.expired && mode === 'api') handleExpired()
+  }, [change.expired, mode, handleExpired])
   const [help, setHelp] = useState(false)
   function search() {
     setQuery('')
@@ -102,12 +100,17 @@ function Session({
       setSlot(undefined)
       setDrawer(false)
       setNotice(notice)
-      if (status === 401) setExpired(true)
-      else refresh()
+      if (status === 401) {
+        if (mode === 'api') handleExpired()
+        else setExpired(true)
+      } else refresh()
     },
-    [refresh],
+    [mode, handleExpired, refresh],
   )
   function show(panel: CalendarItem | string) {
+    if (panel === 'Nhóm của tôi' || panel === 'Thêm lịch') return navigate('/groups')
+    if (panel === 'Ghi chú') return navigate('/notes')
+    if (panel === 'Đồng bộ') return navigate('/sync')
     if (typeof panel !== 'string' && panel.maSuKien === change.pending) return
     clear()
     setPanel(panel)
@@ -194,24 +197,31 @@ function Session({
           <Dialog label={panel} onClose={close}>
             {panel === 'Cài đặt' ? (
               <>
+                <Button onClick={() => navigate('/profile')}>Hồ sơ</Button>
                 <Button onClick={() => setHelp(true)}>
                   Phím tắt <kbd>?</kbd>
                 </Button>
-                <SampleSettings
-                  calendar={calendar}
-                  apply={(id) => {
-                    close()
-                    closeDrawer()
-                    calendar.refresh()
-                    setUser(id)
-                  }}
-                />
+                {mode === 'mock' && (
+                  <SampleSettings
+                    calendar={calendar}
+                    apply={(id) => {
+                      close()
+                      closeDrawer()
+                      calendar.refresh()
+                      switchUser(id)
+                    }}
+                  />
+                )}
               </>
             ) : panel === 'Tìm kiếm' ? (
               <>
                 <Input
                   data-initial
-                  label="Tìm trong các lịch mẫu đang bật"
+                  label={
+                    mode === 'api'
+                      ? 'Tìm trong các lịch đang bật'
+                      : 'Tìm trong các lịch mẫu đang bật'
+                  }
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                 />
@@ -229,9 +239,7 @@ function Session({
                   ))}
                 </div>
               </>
-            ) : (
-              <p>{hints[panel]}</p>
-            )}
+            ) : null}
           </Dialog>
         )
       )}

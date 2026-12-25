@@ -142,6 +142,17 @@
 }
 .sidebar footer div {
   margin-right: auto;
+  min-width: 0;
+}
+.sidebar footer div button {
+  padding: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar footer div button:hover {
+  color: var(--text-accent);
 }
 .sidebar small {
   display: block;

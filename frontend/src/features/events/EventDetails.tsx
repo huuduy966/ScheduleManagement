@@ -1,11 +1,11 @@
 import { ViewerDialog } from './ViewerPicker'
+import { labels } from '../sync/labels'
 import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, Clock3, Globe2 } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { Dialog } from '../../components/ui/Feedback'
 import { Button } from '../../components/ui/Controls'
 import { isProblem, message } from '../../services/eventService'
-import { calendarName } from '../../mocks/fixtures'
 import { project, type CalendarItem } from '../calendar/calendarLayout'
 import { timeLabel, type Calendar } from '../calendar/useCalendar'
 import { EventForm, type Outcome } from './EventForm'
@@ -112,7 +112,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
       <div className={css.details}>
         <div className={css.line}>
           <CalendarDays size={16} />
-          {calendarName(current.maNhom)} · {format(current.date, 'dd/MM/yyyy')}
+          {c.calendarName(current.maNhom)} · {format(current.date, 'dd/MM/yyyy')}
           {current.from !== current.to && ' – ' + format(parseISO(current.to), 'dd/MM/yyyy')}
         </div>
         <div className={css.line}>
@@ -125,6 +125,7 @@ export function EventDetails({ item, calendar: c, finish, close }: Props) {
           {current.muiGio || 'Asia/Ho_Chi_Minh'}
         </div>
         {current.moTa && <p>{current.moTa}</p>}
+        <small>{labels[current.trangThaiDongBo]}</small>
         {editable ? (
           <div className={css.actions}>
             <Button className={css.danger} onClick={() => setScreen('delete')}>

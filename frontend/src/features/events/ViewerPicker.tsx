@@ -1,24 +1,30 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Select, Checkbox } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import type { Calendar } from '../calendar/useCalendar'
 import type { CalendarItem } from '../calendar/calendarLayout'
 import type { Visibility } from '../../types/event'
+import type { GroupMemberDto } from '../../types/group'
 import { toViewerRequest } from './eventMapper'
 import { isProblem, message } from '../../services/eventService'
 import type { Outcome } from './EventForm'
 import css from './events.module.css'
+
 type Choice = { cheDoXem: Visibility; danhSachNguoiXem: number[] }
+
 export function ViewerPicker({
-  group,
+  members,
   value,
   change,
+  mode = 'mock',
 }: {
-  group: number
+  members: GroupMemberDto[]
   value: Choice
   change: (v: Choice) => void
+  mode?: 'mock' | 'api'
 }) {
   const ids = value.danhSachNguoiXem
+  const selectable = members.filter((m) => !m.laTruongNhom)
   return (
     <div className={css.form}>
       <Select
@@ -35,15 +41,18 @@ export function ViewerPicker({
       {value.cheDoXem === 'GioiHan' && (
         <>
           <small>Người được chọn vẫn xem được khi lịch chung tắt.</small>
-          {(group === 10 ? [102, 103] : [101]).map((id) => (
+          {selectable.length === 0 && <small>Nhóm chưa có thành viên khác.</small>}
+          {selectable.map((m) => (
             <Checkbox
-              key={id}
-              label={'Thành viên ' + id}
-              checked={ids.includes(id)}
+              key={m.maND}
+              label={mode === 'api' ? `${m.hoTen} (${m.email})` : 'Thành viên ' + m.maND}
+              checked={ids.includes(m.maND)}
               onChange={() =>
                 change({
                   ...value,
-                  danhSachNguoiXem: ids.includes(id) ? ids.filter((n) => n !== id) : [...ids, id],
+                  danhSachNguoiXem: ids.includes(m.maND)
+                    ? ids.filter((n) => n !== m.maND)
+                    : [...ids, m.maND],
                 })
               }
             />
@@ -53,6 +62,7 @@ export function ViewerPicker({
     </div>
   )
 }
+
 export function ViewerDialog({
   calendar: c,
   item,
@@ -68,17 +78,37 @@ export function ViewerDialog({
     cheDoXem: item.cheDoXem,
     danhSachNguoiXem: item.danhSachNguoiXem ?? [],
   })
+  const [members, setMembers] = useState<GroupMemberDto[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    c.listMembers(item.maNhom!)
+      .then((rows) => {
+        if (active) {
+          setMembers(rows)
+          setLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (!active) return
+        setLoading(false)
+        if (isProblem(err) && [401, 403, 404].includes(err.status)) finish(message(err), err.status)
+        else setError(isProblem(err) ? message(err) : 'Không thể tải danh sách thành viên.')
+      })
+    return () => {
+      active = false
+    }
+  }, [c, item.maNhom, finish])
+
   async function save() {
-    if (saving) return
+    if (saving || loading) return
     setSaving(true)
     try {
-      await c.db.setViewers(
-        c.user,
-        item.maSuKien,
-        toViewerRequest({ tieuDe: item.tieuDe, ...value }),
-      )
+      await c.setViewers(item.maSuKien, toViewerRequest({ tieuDe: item.tieuDe, ...value }))
       finish('Đã cập nhật người xem.')
     } catch (err) {
       if (isProblem(err) && [401, 403, 404].includes(err.status)) finish(message(err), err.status)
@@ -87,6 +117,7 @@ export function ViewerDialog({
       setSaving(false)
     }
   }
+
   return (
     <Dialog
       label="Người xem"
@@ -95,20 +126,25 @@ export function ViewerDialog({
       }}
     >
       <p>{item.tieuDe}</p>
-      <ViewerPicker
-        group={item.maNhom!}
-        value={value}
-        change={(v) => {
-          setValue(v)
-          setError('')
-        }}
-      />
+      {loading ? (
+        <p role="status">Đang tải thành viên…</p>
+      ) : (
+        <ViewerPicker
+          mode={c.mode}
+          members={members}
+          value={value}
+          change={(v) => {
+            setValue(v)
+            setError('')
+          }}
+        />
+      )}
       {error && <p role="alert">{error}</p>}
       <div className={css.actions}>
         <Button disabled={saving} onClick={close}>
           Hủy
         </Button>
-        <Button primary loading={saving} onClick={save}>
+        <Button primary loading={saving} disabled={loading} onClick={save}>
           Lưu quyền
         </Button>
       </div>

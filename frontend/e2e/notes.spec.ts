@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test'
+import { shot } from './proof'
+test('F6.2 ghi chú ba loại, sửa, tìm, hủy và xóa', async ({ page: p }) => {
+  await p.goto('/notes')
+  const click = (name: string) => p.getByRole('button', { name, exact: true }).click()
+  for (const kind of ['Độc lập', 'Sự kiện', 'Nhóm']) {
+    await click('Viết ghi chú')
+    if (kind !== 'Độc lập')
+      await p
+        .getByRole('combobox', { name: kind, exact: true })
+        .selectOption(kind === 'Nhóm' ? '10' : '7')
+    await p.getByLabel('Nội dung', { exact: true }).fill(kind + '\nChi tiết')
+    await click('Lưu ghi chú')
+  }
+  const find = p.getByLabel('Tìm ghi chú')
+  await find.fill('Họp nhóm SOA')
+  await expect(p.locator('article')).toHaveCount(1)
+  await click('Chỉnh sửa')
+  await p.getByLabel('Nội dung', { exact: true }).fill('Cập nhật')
+  await click('Lưu ghi chú')
+  await find.fill('')
+  await expect(p.getByText('Cập nhật', { exact: true })).toBeVisible()
+  await shot(p, 'F6.2-notes')
+  await find.fill('Cập nhật')
+  await click('Xóa')
+  await click('Hủy')
+  await click('Xóa')
+  await click('Xác nhận xóa')
+  await expect(p.locator('article')).toHaveCount(0)
+})
+
+test('F6.2 giao diện hẹp và lỗi gắn hai nơi', async ({ page: p }) => {
+  await p.setViewportSize({ width: 390, height: 844 })
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await p.goto('/notes')
+  await p.getByRole('button', { name: 'Đổi sáng tối' }).click()
+  await expect(p.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await p.getByRole('button', { name: 'Viết ghi chú' }).click()
+  await p.getByLabel('Nội dung').fill('Một ghi chú')
+  await p.getByRole('combobox', { name: 'Sự kiện' }).selectOption('7')
+  await p.getByRole('combobox', { name: 'Nhóm' }).selectOption('10')
+  await p.getByRole('button', { name: 'Lưu ghi chú' }).click()
+  await expect(p.getByRole('alert')).toContainText('Chỉ gắn')
+  await expect(p.locator('[data-eclipse]')).toHaveCount(0)
+  await shot(p, 'F6.2-mobile')
+})
