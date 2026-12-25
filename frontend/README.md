@@ -14,7 +14,13 @@ Vào http://localhost:5173. Cổng 5173 cần trống. Chưa cần chạy FastAP
 
 Lịch mở ở ngày hiện tại theo giờ Việt Nam. Bạn có thể bấm **Tạo mới**, nhấn phím **N** hoặc chọn một ô trên lưới giờ. Nhập tiêu đề và giờ rồi bấm **Lưu**. Nếu muốn thêm mô tả hay chọn lịch nhóm, bấm **Thêm chi tiết**. Bấm vào một thẻ để xem, sửa hoặc xóa.
 
-Bản FE-5c dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+Bản FE-5d dùng dữ liệu mẫu trong bộ nhớ. Bạn có thể đổi tài khoản để kiểm tra quyền mà vẫn giữ các thay đổi. **Tải lại trang sẽ đưa lịch về dữ liệu ban đầu.** Chưa cần đăng nhập hay nối FastAPI.
+
+## Điều khiển bằng bàn phím
+
+Nhấn `?` hoặc mở **Cài đặt → Phím tắt**. Dùng `N` để tạo, `/` để tìm, `T` để về hôm nay, `D W M` để đổi Ngày, Tuần, Tháng. Phím trái và phải chuyển kỳ. Khi focus ở ngày trong lịch nhỏ, trái và phải chuyển ngày, lên và xuống chuyển tuần. Dùng `Ctrl + \` để bật hoặc tắt thanh bên. Esc đóng lớp đang mở.
+
+Các phím lịch nhường quyền cho ô nhập, bộ gõ và hộp thoại. Khi thêm lệnh, cập nhật `useCalendarShortcuts.ts` và bảng trong `ShortcutHelp.tsx` tại `src/features/calendar/`. Hiệu ứng từng dòng dùng `--duration-detail` và `--ease-calendar` trong `src/styles/motion.css`.
 
 - Muốn xem đúng tuần Astral, bấm bánh răng cạnh tên ở cuối thanh bên rồi chọn **Mở tuần mẫu 14–20/12/2026**. Nút **Hôm nay** đưa bạn về ngày thực. Chỉ bài kiểm thử ảnh cố định đồng hồ lúc 13:25.
 - Thử **Kỳ trước** từ tuần mẫu để xem ngày 09/12 có năm lịch trùng, một ca trực qua đêm và hai lịch ngoài giờ. Chuyển sang **Tháng** để thử nút **+n** và lịch nghỉ kéo dài từ 31/12 tới hết 01/01.

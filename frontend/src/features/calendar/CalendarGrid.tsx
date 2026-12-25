@@ -1,3 +1,4 @@
+import { composing } from './useCalendarShortcuts'
 import { format, isSameDay, isSameMonth, isWeekend } from 'date-fns'
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { palette, calendarName } from '../../mocks/fixtures'
@@ -303,6 +304,14 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
                   onPointerDown={(e) => begin(e, 'slot')}
                   onClick={() => create({ date: day, start: h * 60 })}
                   onKeyDown={(e) => {
+                    if (
+                      composing(e.nativeEvent) ||
+                      e.altKey ||
+                      e.metaKey ||
+                      e.ctrlKey ||
+                      e.shiftKey
+                    )
+                      return
                     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
                     if (step) {
                       e.preventDefault()

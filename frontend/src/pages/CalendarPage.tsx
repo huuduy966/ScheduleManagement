@@ -1,3 +1,5 @@
+import { useCalendarShortcuts } from '../features/calendar/useCalendarShortcuts'
+import { ShortcutHelp } from '../features/calendar/ShortcutHelp'
 import { SampleSettings } from '../mocks/SampleSettings'
 import { useCallback, useEffect, useState } from 'react'
 import { format } from 'date-fns'
@@ -63,38 +65,20 @@ function Session({
   useEffect(() => {
     if (!narrow) setDrawer(false)
   }, [narrow])
-  useEffect(() => {
-    function handleKey(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.repeat ||
-        panel ||
-        drawer ||
-        document.querySelector('dialog[open],[data-drag]') ||
-        (e.target instanceof HTMLElement &&
-          (e.target.isContentEditable || e.target.closest('input,textarea,select')))
-      )
-        return
-      if (
-        undo &&
-        (e.ctrlKey || e.metaKey) &&
-        !e.shiftKey &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'z'
-      ) {
-        e.preventDefault()
-        void undo()
-        return
-      }
-      if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        clear()
-        setPanel('Tạo mới')
-      }
-    }
-    window.addEventListener('keydown', handleKey)
-    return () => window.removeEventListener('keydown', handleKey)
-  }, [panel, drawer, undo, clear])
+  const [help, setHelp] = useState(false)
+  function search() {
+    setQuery('')
+    show('Tìm kiếm')
+  }
+  useCalendarShortcuts({
+    calendar,
+    drawer,
+    blocked: !!panel || help || expired || change.expired,
+    toggle,
+    search,
+    create: () => show('Tạo mới'),
+    help: () => setHelp(true),
+  })
   function toggle() {
     if (narrow) {
       setDrawer(!drawer)
@@ -147,10 +131,7 @@ function Session({
           calendar={calendar}
           toggle={toggle}
           expanded={narrow ? drawer : expanded}
-          search={() => {
-            setQuery('')
-            show('Tìm kiếm')
-          }}
+          search={search}
         />
         {calendar.error ? (
           <div role="alert">
@@ -197,6 +178,7 @@ function Session({
         ) : (
           notice && <Toast key={notice} message={notice} />
         ))}
+      {help && <ShortcutHelp close={() => setHelp(false)} />}
       {panel === 'Tạo mới' ? (
         <QuickCreate
           calendar={calendar}
@@ -211,15 +193,20 @@ function Session({
         panel && (
           <Dialog label={panel} onClose={close}>
             {panel === 'Cài đặt' ? (
-              <SampleSettings
-                calendar={calendar}
-                apply={(id) => {
-                  close()
-                  closeDrawer()
-                  calendar.refresh()
-                  setUser(id)
-                }}
-              />
+              <>
+                <Button onClick={() => setHelp(true)}>
+                  Phím tắt <kbd>?</kbd>
+                </Button>
+                <SampleSettings
+                  calendar={calendar}
+                  apply={(id) => {
+                    close()
+                    closeDrawer()
+                    calendar.refresh()
+                    setUser(id)
+                  }}
+                />
+              </>
             ) : panel === 'Tìm kiếm' ? (
               <>
                 <Input

@@ -1,0 +1,38 @@
+.list {
+  margin: 0;
+  /* Chừa chỗ cho chú thích nút Đóng khi mở bằng bàn phím. */
+  padding-top: 26px;
+}
+.list div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 0;
+  animation: rise var(--duration-detail) var(--ease-calendar) backwards;
+}
+.list div + div {
+  border-top: 1px solid var(--border-default);
+}
+.list dd {
+  margin: 0;
+}
+.list kbd {
+  display: block;
+  min-width: 26px;
+  text-align: center;
+  white-space: nowrap;
+  font: 600 12px/22px var(--font-body);
+  color: var(--text-accent);
+  border: 1px solid var(--border-default);
+  border-bottom-width: 2px;
+  border-radius: 7px;
+  padding: 0 7px;
+  background: color-mix(in srgb, var(--color-orbit) 8%, var(--bg-dialog));
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}

@@ -1,3 +1,4 @@
+import { composing } from '../useCalendarShortcuts'
 import { useRef } from 'react'
 import { format, isSameDay, isSameMonth, addMonths, addDays } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -46,6 +47,8 @@ export function MiniCalendar({ calendar: c }: { calendar: Calendar }) {
               data-week={c.week.some((d) => isSameDay(d, day))}
               data-outside={!isSameMonth(day, c.date)}
               onKeyDown={(e) => {
+                if (composing(e.nativeEvent) || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
+                  return
                 const step: Record<string, number> = {
                   ArrowRight: 1,
                   ArrowLeft: -1,
