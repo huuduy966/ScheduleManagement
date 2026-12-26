@@ -20,8 +20,11 @@ test('F4.1 giờ, cột, làn và sidebar', async ({ page }) => {
       const col = (await cell.boundingBox())!
       const a = (await card(page, 4).boundingBox())!,
         b = (await card(page, 5).boundingBox())!
-      expect(m1.height).toBe(114)
-      expect(m1.y - col.y).toBe(464)
+      const hour = col.height / 24
+      expect(m1.y - col.y - 8 * hour).toBeCloseTo(3)
+      expect(col.y + 10 * hour - (m1.y + m1.height)).toBeCloseTo(3)
+      await expect(card(page, 6)).toHaveCSS('padding', '8px 10px')
+      await expect(card(page, 6)).toHaveCSS('border-radius', '8px')
       expect(Math.abs(m1.x - col.x - 6)).toBeLessThan(1)
       expect(a.x + a.width).toBeLessThan(b.x)
       console.log(width, i, m1)
@@ -154,6 +157,8 @@ test('F4.5 F4.7 tạo 10 phút, đọc, sửa ra khỏi kỳ, hủy và xóa', a
   await button(page, 'Lưu').click()
   const entry = grid(page).getByRole('button', { name: /Kiểm tra lịch/ })
   await expect(entry).toHaveCount(1)
+  expect((await entry.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+  await expect(entry.locator('strong')).toBeVisible()
   await shot(page, 'F4.7-created')
   await expect(page.getByText('Sắp diễn ra · 15 phút')).toBeVisible()
   await entry.click()
@@ -373,5 +378,28 @@ test('F4.5 tạo và lưu bằng bàn phím ở cỡ hiển thị lớn', async 
     await shot(page, 'F4.5-viewport-' + scale * 100)
     await page.keyboard.press('Enter')
     await expect(dialog).toHaveCount(0)
+  }
+})
+
+test('Thẻ theo giờ giữ khoảng cách trên tablet và điện thoại', async ({ page }) => {
+  await open(page, 768, 900)
+  for (const width of [768, 360]) {
+    await page.setViewportSize({ width, height: 800 })
+    if (width === 360) await button(page, 'Ngày').click()
+    const day = grid(page).locator('[data-column][data-date="2026-12-16"]')
+    const col = (await day.boundingBox())!
+    const hour = col.height / 24
+    for (const [id, start, end] of [
+      [6, 8, 10],
+      [7, 14, 15],
+      [8, 17.5, 18.25],
+    ]) {
+      const event = card(page, id)
+      const box = (await event.boundingBox())!
+      expect(box.y - col.y - start * hour).toBeCloseTo(3, 1)
+      expect(col.y + end * hour - box.y - box.height).toBeCloseTo(3, 1)
+      await expect(event.locator('span').first()).toBeVisible()
+      expect(await event.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
+    }
   }
 })
