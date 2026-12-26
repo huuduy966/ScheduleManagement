@@ -539,3 +539,39 @@ test('Hồ sơ nhận hủy và cấp quyền qua tab phụ, không tự đồng
   expect(posts).toBe(1)
   expect(syncs).toBe(0)
 })
+
+test('Chờ cập nhật chia sẻ xong trước khi đổi tên nhóm', async ({ page: p, request }) => {
+  const { login, headers } = await setup(p, request)
+  const group = await request.post(api + '/groups', {
+    headers,
+    data: { tenNhom: 'Nhóm thử chia sẻ', moLichChung: false },
+  })
+  expect(group.status()).toBe(201)
+  const { maNhom } = await group.json()
+  await p.goto('/groups/' + maNhom)
+  await login()
+  const sharing = p.getByLabel('Mở lịch chung')
+  await expect(sharing).toBeVisible()
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await p.route(
+    api + '/groups',
+    async (route) => {
+      await pending
+      await route.continue()
+    },
+    { times: 1 },
+  )
+  const saved = p.waitForResponse(api + '/groups/' + maNhom + '/sharing')
+  await sharing.check()
+  expect((await saved).status()).toBe(200)
+  try {
+    await expect(button(p, 'Đổi tên')).toBeDisabled({ timeout: 2000 })
+  } finally {
+    release()
+  }
+  await expect(button(p, 'Đổi tên')).toBeEnabled()
+  await expect(sharing).toBeChecked()
+})

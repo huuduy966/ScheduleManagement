@@ -1,5 +1,6 @@
 :root {
   --sidebar-width: 256px;
+  --tablet-sidebar-width: 64px;
   --toolbar-height: 87px;
   --calendar-header-height: 57px;
   --hour-height: 58px;

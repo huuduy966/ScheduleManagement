@@ -492,10 +492,12 @@
     font-size: 11px;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 719px) {
   .grid[data-week='true'] {
     min-width: 920px;
   }
+}
+@media (max-width: 960px) {
   .month > div {
     padding: 2px;
   }
@@ -505,6 +507,19 @@
   }
   .event {
     font-size: 12.5px;
+  }
+}
+@media (min-width: 720px) and (max-width: 960px) {
+  .grid[data-week='true'] .event {
+    padding-inline: 3px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .grid[data-week='true'] .event span {
+    font-size: 10px;
+  }
+  .grid[data-week='true'] .event[data-split='true'] span {
+    display: none;
   }
 }
 @media (max-width: 700px) {

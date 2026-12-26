@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation, useOutletContext } from 'react-router'
-import { useNarrow } from '../../hooks/useNarrow'
+import { useSidebarMode } from '../../hooks/useSidebarMode'
 import { useSidebarShortcut } from '../../features/calendar/useCalendarShortcuts'
 import { localParts } from '../../features/calendar/calendarDates'
 import type { CalendarPosition } from '../../features/calendar/useCalendar'
 import { Modal } from '../ui/Feedback'
-import { Sidebar } from './Sidebar'
+import { Sidebar, TabletSidebar } from './Sidebar'
 import css from './shell.module.css'
 
 function initialSidebar() {
@@ -29,12 +29,13 @@ function useShellState() {
   const [drawer, setDrawer] = useState(false)
   const closeDrawer = useCallback(() => setDrawer(false), [])
   const [settings, setSettings] = useState(false)
-  const narrow = useNarrow()
+  const mode = useSidebarMode()
+  const narrow = mode !== 'desktop'
   const { pathname } = useLocation()
   useEffect(() => {
     setDrawer(false)
-    setSettings(false)
   }, [pathname, narrow])
+  useEffect(() => setSettings(false), [pathname])
   function toggle() {
     if (narrow) return setDrawer(!drawer)
     setExpanded(!expanded)
@@ -54,6 +55,7 @@ function useShellState() {
     setAction,
     setTools,
     open: narrow ? drawer : expanded,
+    mode,
     narrow,
     expanded,
     drawer,
@@ -91,16 +93,17 @@ export function AppShell() {
     })
     return () => cancelAnimationFrame(frame)
   }, [pathname])
+  function openSettings() {
+    closeDrawer()
+    shell.setSettings(true)
+  }
   const sidebar = (
     <Sidebar
       minutes={localParts(shell.instant).minutes}
       actionRef={shell.setAction}
       toolsRef={shell.setTools}
       close={narrow ? closeDrawer : undefined}
-      settings={() => {
-        closeDrawer()
-        shell.setSettings(true)
-      }}
+      settings={openSettings}
     />
   )
   return (
@@ -110,6 +113,8 @@ export function AppShell() {
           {sidebar}
         </div>
       )}
+      {shell.mode === 'tablet' &&
+        (drawer ? <div className={css.spacer} /> : <TabletSidebar settings={openSettings} />)}
       <main ref={main} className={css.workspace}>
         <Outlet context={shell} />
       </main>

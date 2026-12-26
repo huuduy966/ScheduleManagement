@@ -27,6 +27,11 @@ export function Modal({ children, label, className, onClose, enter }: ModalProps
       queueMicrotask(() => {
         if (previous instanceof HTMLElement && previous.isConnected)
           previous.focus({ preventScroll: true })
+        // Nút mở có thể đã bị gỡ hoặc thu gọn khi đổi kích thước.
+        if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+          document
+            .querySelector<HTMLElement>('[data-focus-fallback]')
+            ?.focus({ preventScroll: true })
       })
     }
   }, [enter])

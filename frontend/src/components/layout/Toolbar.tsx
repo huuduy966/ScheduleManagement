@@ -36,7 +36,7 @@ export function Toolbar({ calendar: c, title, search, help, create, children }: 
   return (
     <>
       <header className={css.toolbar} data-calendar={!!c}>
-        <IconButton label="Thanh bên" aria-expanded={open} onClick={toggle}>
+        <IconButton data-focus-fallback label="Thanh bên" aria-expanded={open} onClick={toggle}>
           {open ? <PanelLeftClose /> : <PanelLeftOpen />}
         </IconButton>
         {c ? (

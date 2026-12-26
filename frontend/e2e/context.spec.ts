@@ -87,9 +87,9 @@ test('Chỉ một thao tác tạo khi thu gọn, đổi kích thước, mở và
     await expect(p.locator('main header').getByRole('button', { name: label })).toBeVisible()
     await expect(create).toHaveCount(1)
     await button(p, 'Thanh bên').click()
-    for (const width of [1120, 768, 701, 390, 360]) {
+    for (const width of [1120, 768, 767, 701, 390, 360]) {
       await p.setViewportSize({ width, height: 780 })
-      await expect(p.locator('aside')).toHaveCount(0)
+      await expect(p.locator('aside')).toHaveCount(width >= 768 ? 1 : 0)
       await expect(create).toBeInViewport()
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
     }

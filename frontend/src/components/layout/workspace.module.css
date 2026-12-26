@@ -125,7 +125,7 @@
   border-radius: 18px;
   padding: clamp(16px, 3vw, 26px);
   box-shadow: 0 4px 14px var(--shadow-color);
-  animation: arrive var(--duration-day-week) var(--ease-calendar) backwards;
+  animation: arrive var(--duration-notice) var(--ease-calendar) backwards;
 }
 :is(.sky, .content) article:nth-child(2n) {
   animation-delay: 50ms;
@@ -200,7 +200,7 @@
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
+    transform: translateY(5px);
   }
 }
 @keyframes orbit {

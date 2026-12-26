@@ -172,7 +172,12 @@ export default function GroupsPage() {
                     />
                     <small>Tắt lịch chung vẫn giữ quyền xem từng sự kiện đã cấp riêng.</small>
                     <div className={css.actions}>
-                      <Button onClick={() => setEditing('rename')}>Đổi tên</Button>
+                      <Button
+                        disabled={pendingSharing !== null}
+                        onClick={() => setEditing('rename')}
+                      >
+                        Đổi tên
+                      </Button>
                       <Button onClick={() => setRemove(true)}>Xóa nhóm</Button>
                     </div>
                   </>
