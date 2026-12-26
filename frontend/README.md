@@ -27,7 +27,7 @@ VITE_DATA_SOURCE=api
 VITE_API_BASE_URL=http://127.0.0.1:8000/api
 ```
 
-Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ (tải lại toàn trang sẽ cần đăng nhập lại).
+Rồi chạy `npm run dev` tại `frontend/`. Ứng dụng mở ở `/login`, không tự đăng nhập tài khoản mẫu `101`, không hiển thị nhãn dữ liệu mẫu và không tự rơi về mock khi lỗi mạng. `accessToken` giữ trong bộ nhớ, `refreshToken` lưu ở `sessionStorage` để tự khôi phục phiên khi bấm `F5` trong cùng tab (tự xóa khi đóng tab hoặc đăng xuất; khởi động lại backend cũng cần đăng nhập lại).
 
 - **Google Calendar** mở popup từ `/profile` hoặc `/sync`. Giữ nguyên tab gốc. Với callback backend, đặt `GOOGLE_FRONTEND_ORIGIN` đúng origin của tab này (mặc định `http://localhost:5173`). Trang `/oauth/google/complete` chuyển kết quả qua BroadcastChannel. Với callback frontend tại `/sync` hoặc `/profile`, tab gốc đổi mã một lần. Cả hai luồng đều tự đóng popup sau khi nhận kết quả, kiểm tra hồ sơ trước khi báo thành công và chỉ đồng bộ khi người dùng yêu cầu. Nếu popup bị chặn, dùng liên kết dự phòng.
 - **Khi chưa rõ kết quả tạo nhóm hay ghi chú**, dùng **Kiểm tra lại** để đọc lại dữ liệu. Nếu máy chủ đã xác nhận lưu nhóm nhưng tải danh sách lỗi, ứng dụng chỉ thử lại thao tác đọc. Đối chiếu theo ID mới và nội dung là biện pháp phía giao diện. Hai người tạo cùng nội dung đồng thời vẫn cần cơ chế định danh yêu cầu ở máy chủ để phân biệt tuyệt đối.
