@@ -425,3 +425,117 @@ test('Chỉ dùng tháng mới nhất và lọc ghi chú tại chỗ không gử
   await expect(p.getByRole('article')).toContainText('Bài tập 02')
   expect(reads).toBe(0)
 })
+
+test('Đồng bộ thủ công đúng nhóm một lần qua resize, tải lại và đổi trang', async ({
+  page: p,
+  request,
+}) => {
+  const { login, headers } = await setup(p, request)
+  const tenNhom = 'Nhóm thử ' + 'lịch chung '.repeat(5).trim()
+  const group = await request.post(api + '/groups', {
+    headers,
+    data: { tenNhom, moLichChung: true },
+  })
+  expect(group.status()).toBe(201)
+  const { maNhom } = await group.json()
+  const calls: unknown[] = []
+  let resume!: () => void
+  const hold = new Promise<void>((resolve) => {
+    resume = resolve
+  })
+  await p.route(api + '/sync/google', async (route) => {
+    calls.push(route.request().postDataJSON())
+    await hold
+    await route.fulfill({
+      json: {
+        trangThai: 'HoanTat',
+        soSuKienDayLen: 3,
+        soSuKienKeoVe: 2,
+        soLoi: 0,
+        soChoDoiSoat: 0,
+        thoiDiemDongBo: new Date().toISOString(),
+      },
+    })
+  })
+  await p.goto('/sync')
+  await login()
+  await expect(button(p, 'Google · Chưa liên kết')).toBeVisible()
+  const events = (url: URL) =>
+    url.pathname.endsWith('/events') && url.searchParams.get('maNhom') === String(maNhom)
+  await p.route(events, (r) => r.fulfill({ status: 503, json: { title: 'Lỗi tải' } }), { times: 1 })
+  await button(p, tenNhom).click()
+  await button(p, 'Tải lại sự kiện').click()
+  await expect(p.getByText('Lịch này chưa có sự kiện.')).toBeVisible()
+  expect(calls).toEqual([])
+  await button(p, 'Đồng bộ ngay').click()
+  await expect.poll(() => calls.length).toBe(1)
+  await expect(button(p, 'Cá nhân')).toBeDisabled()
+  for (const width of [1121, 1120, 768, 767, 720, 719, 701, 700, 390, 360, 1280]) {
+    await p.setViewportSize({ width, height: 800 })
+    await expect(button(p, 'Đang đồng bộ…')).toBeDisabled()
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+  resume()
+  await expect(p.getByText('Đẩy lên 3 · Kéo về 2')).toBeVisible()
+  await button(p, 'Cá nhân').click()
+  await expect(p.getByText('Chưa có lần đồng bộ nào.')).toBeVisible()
+  await button(p, tenNhom).click()
+  await expect(p.getByText('Đẩy lên 3 · Kéo về 2')).toBeVisible()
+  await p.getByRole('link', { name: 'Hồ sơ' }).click()
+  await expect(button(p, 'Lưu hồ sơ')).toBeVisible()
+  await p.getByRole('link', { name: 'Đồng bộ' }).click()
+  await expect(button(p, 'Đồng bộ ngay')).toBeVisible()
+  expect(calls).toEqual([{ huongDongBo: 'HaiChieu', maNhom }])
+})
+
+test('Hồ sơ nhận hủy và cấp quyền qua tab phụ, không tự đồng bộ', async ({ page: p, request }) => {
+  const { login, headers } = await setup(p, request)
+  await p.goto('/profile')
+  await login()
+  const redirect = p.url()
+  const me = await (await request.get(api + '/users/me', { headers })).json()
+  const linked = { ...me, daLienKetGoogle: true, emailGoogle: me.email }
+  let posts = 0
+  let state = 'cancel'
+  let syncs = 0
+  await p.route(api + '/sync/google', (r) => {
+    syncs++
+    return r.abort()
+  })
+  await p.route(api + '/users/me', (r) => r.fulfill({ json: posts ? linked : me }))
+  await p
+    .context()
+    .route('**/consent-test**', (r) => r.fulfill({ contentType: 'text/html', body: 'Consent' }))
+  await p.route(api + '/auth/google/link', (r) => {
+    if (r.request().method() === 'GET') {
+      const params = new URLSearchParams({ state, redirect_uri: redirect })
+      return r.fulfill({ json: { state, url: new URL('/consent-test?' + params, redirect).href } })
+    }
+    expect(r.request().postDataJSON()).toEqual({
+      authorizationCode: 'sample',
+      redirectUri: redirect,
+      state: 'accept',
+    })
+    posts++
+    return r.fulfill({ json: linked })
+  })
+  for (const result of ['error=access_denied', 'code=sample']) {
+    const popup = p.context().waitForEvent('page')
+    await button(p, 'Liên kết Google').click()
+    const tab = await popup
+    await tab.waitForURL('**/consent-test**')
+    await tab.goto(redirect + '?state=' + state + '&' + result)
+    await expect(tab).toHaveURL(redirect)
+    await expect(tab.locator('aside,main')).toHaveCount(0)
+    if (state === 'cancel') {
+      await expect(p.getByRole('alert')).toContainText('từ chối')
+      expect(posts).toBe(0)
+      state = 'accept'
+    } else await expect(button(p, 'Hủy liên kết')).toBeVisible()
+    await tab.close()
+  }
+  await p.getByRole('link', { name: 'Đồng bộ' }).click()
+  await expect(button(p, 'Google · Đã liên kết')).toBeVisible()
+  expect(posts).toBe(1)
+  expect(syncs).toBe(0)
+})

@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type Ref, useEffect, useRef, useState } from 'react'
 import { googleChannel } from './GoogleCallback'
-import { addDays } from 'date-fns'
-import { RefreshCw } from 'lucide-react'
-import { Button, Select } from '../../components/ui/Controls'
+import { Button } from '../../components/ui/Controls'
 import { Dialog } from '../../components/ui/Feedback'
 import { Confirm, css } from '../../components/layout/Workspace'
 import { isProblem, message } from '../../services/eventService'
@@ -11,7 +9,13 @@ import type { SyncResultDto } from '../../types/sync'
 import { useSession } from '../auth/SessionProvider'
 import { labels } from './labels'
 
-export function GoogleLink() {
+export function GoogleLink({
+  buttonRef,
+  disabled,
+}: {
+  buttonRef: Ref<HTMLButtonElement>
+  disabled?: boolean
+}) {
   const { client, mode, user, refresh, refreshProfile } = useSession()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -151,8 +155,14 @@ export function GoogleLink() {
   return (
     <>
       <h2>Google Calendar</h2>
-      <p>{user.emailGoogle ?? 'Chưa liên kết tài khoản Google.'}</p>
+      <p>
+        {user.daLienKetGoogle
+          ? (user.emailGoogle ?? 'Đã liên kết Google.')
+          : 'Chưa liên kết tài khoản Google.'}
+      </p>
       <Button
+        ref={buttonRef}
+        disabled={disabled}
         loading={busy}
         onClick={() => {
           setError('')
@@ -214,149 +224,74 @@ export function GoogleLink() {
   )
 }
 
-export default function SyncPanel() {
-  const { client, mode, id, user, groups, refresh } = useSession()
-  const [group, setGroup] = useState<number | null>(null)
-  const [rows, setRows] = useState<EventDto[]>([])
-  const [liveResults, setLiveResults] = useState<Map<number | null, SyncResultDto>>(new Map())
-  const [loadingRows, setLoadingRows] = useState(mode === 'api')
-  const lastRequest = useRef<symbol | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-
-  const loadRows = useCallback(async () => {
-    if (mode !== 'api') return
-    const request = Symbol()
-    lastRequest.current = request
-    setLoadingRows(true)
-    try {
-      const now = new Date()
-      const range = {
-        from: addDays(now, -30).toISOString(),
-        to: addDays(now, 60).toISOString(),
-      }
-      const data = await client.events.list(range, group ?? undefined)
-      if (request === lastRequest.current) setRows(data)
-    } catch (err) {
-      if (request !== lastRequest.current) return
-      setRows([])
-      setError(
-        isProblem(err)
-          ? message(err)
-          : err instanceof Error
-            ? err.message
-            : 'Không thể tải trạng thái sự kiện.',
-      )
-    } finally {
-      if (request === lastRequest.current) setLoadingRows(false)
-    }
-  }, [client, mode, group])
-
-  useEffect(() => {
-    void loadRows()
-    return () => {
-      lastRequest.current = null
-    }
-  }, [loadRows])
-
-  if (!user) return null
-
-  const displayRows = mode === 'mock' ? (client.mockDb?.syncRows(id, group) ?? []) : rows
-  const last = mode === 'mock' ? client.mockSync?.last(user, group) : liveResults.get(group)
-
-  async function run() {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
-      if (mode === 'mock') {
-        await new Promise((resolve) => setTimeout(resolve, 650))
-        await client.sync.sync({ huongDongBo: 'HaiChieu', maNhom: group })
-        refresh()
-      } else {
-        const result = await client.sync.sync({ huongDongBo: 'HaiChieu', maNhom: group })
-        setLiveResults((prev) => {
-          const next = new Map(prev)
-          next.set(group, result)
-          return next
-        })
-        await loadRows()
-      }
-    } catch (err) {
-      setError(
-        isProblem(err)
-          ? message(err)
-          : err instanceof Error
-            ? err.message
-            : 'Không thể đồng bộ Google Calendar.',
-      )
-    } finally {
-      setBusy(false)
-    }
-  }
-
+type SyncPanelProps = {
+  target: string
+  busy: boolean
+  last?: SyncResultDto
+  error: string
+  displayRows: EventDto[]
+  loadingRows: boolean
+  rowsError: string
+  retryRows: () => void
+  googleButton: Ref<HTMLButtonElement>
+}
+export default function SyncPanel({
+  target,
+  busy,
+  last,
+  error,
+  displayRows,
+  loadingRows,
+  rowsError,
+  retryRows,
+  googleButton,
+}: SyncPanelProps) {
   return (
     <div className={css.columns}>
       <section>
-        <GoogleLink />
-        <Select
-          label="Lịch đồng bộ"
-          disabled={busy}
-          value={group ?? ''}
-          onChange={(e) => {
-            setError('')
-            setGroup(Number(e.target.value) || null)
-          }}
-        >
-          <option value="">Cá nhân</option>
-          {groups
-            .filter((g) => g.laTruongNhom)
-            .map((g) => (
-              <option key={g.maNhom} value={g.maNhom}>
-                {g.tenNhom}
-              </option>
-            ))}
-        </Select>
-        {(user.daLienKetGoogle || mode === 'api') && (
-          <Button primary disabled={busy} onClick={() => void run()}>
-            <RefreshCw size={16} />
-            {busy
-              ? 'Đang đồng bộ…'
-              : last?.trangThai === 'ChuaHoanTat'
-                ? 'Thử lại'
-                : 'Đồng bộ ngay'}
-          </Button>
-        )}
+        <GoogleLink buttonRef={googleButton} disabled={busy} />
+        <h2 aria-live="polite">Lịch đồng bộ · {target}</h2>
+        {busy && <p role="status">Đang đồng bộ…</p>}
         {error && <p role="alert">{error}</p>}
-        {last ? (
-          <div key={last.thoiDiemDongBo} role="status">
-            <h2>{last.trangThai === 'HoanTat' ? 'Hoàn tất' : 'Chưa hoàn tất'}</h2>
-            <small>
-              Lần thử ·{' '}
-              {new Date(last.thoiDiemDongBo).toLocaleString('vi-VN', {
-                timeZone: 'Asia/Ho_Chi_Minh',
-              })}
-            </small>
-            <p>
-              Đẩy lên {last.soSuKienDayLen} · Kéo về {last.soSuKienKeoVe}
-            </p>
-            <p>
-              Lỗi {last.soLoi} · Chờ đối soát {last.soChoDoiSoat}
-            </p>
-            {last.trangThai === 'ChuaHoanTat' && (
+        {!busy &&
+          !error &&
+          (last ? (
+            <div key={last.thoiDiemDongBo} role="status">
+              <h2>{last.trangThai === 'HoanTat' ? 'Hoàn tất' : 'Chưa hoàn tất'}</h2>
+              <small>
+                Lần thử ·{' '}
+                {new Date(last.thoiDiemDongBo).toLocaleString('vi-VN', {
+                  timeZone: 'Asia/Ho_Chi_Minh',
+                })}
+              </small>
               <p>
-                Lịch đã lưu trong ứng dụng. Kiểm tra kết nối và thử lại để đồng bộ phần còn thiếu.
+                Đẩy lên {last.soSuKienDayLen} · Kéo về {last.soSuKienKeoVe}
               </p>
-            )}
-          </div>
-        ) : (
-          <small>Chưa có lần đồng bộ nào.</small>
-        )}
+              <p>
+                Lỗi {last.soLoi} · Chờ đối soát {last.soChoDoiSoat}
+              </p>
+              {last.trangThai === 'ChuaHoanTat' && (
+                <p>
+                  Lịch đã lưu trong ứng dụng. Kiểm tra kết nối và thử lại để đồng bộ phần còn thiếu.
+                </p>
+              )}
+            </div>
+          ) : (
+            <small>Chưa có lần đồng bộ nào.</small>
+          ))}
       </section>
       <section>
         <h2>Trạng thái sự kiện</h2>
+        {rowsError && (
+          <div role="alert">
+            <p>{rowsError}</p>
+            <Button disabled={busy} onClick={retryRows}>
+              Tải lại sự kiện
+            </Button>
+          </div>
+        )}
         {loadingRows && <p role="status">Đang tải…</p>}
-        {!loadingRows && !displayRows.length && <p>Lịch này chưa có sự kiện.</p>}
+        {!loadingRows && !rowsError && !displayRows.length && <p>Lịch này chưa có sự kiện.</p>}
         {!loadingRows &&
           displayRows.map((e) => (
             <div key={e.maSuKien} className={css.row}>

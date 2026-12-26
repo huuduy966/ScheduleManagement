@@ -688,7 +688,7 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
       }),
     })
   })
-  await page.getByRole('button', { name: 'Đồng bộ ngay' }).click()
+  await page.getByRole('button', { name: 'Thử lại' }).click()
   await expect(page.getByText('Đẩy lên 2 · Kéo về 1')).toBeVisible()
   await proof(page, 'F7.6-sync-200-stub')
   record('API-16', 'POST', '/api/sync/google', 200, 'Mô phỏng có kiểm soát: SyncResultDto')

@@ -58,6 +58,14 @@ function useShellState() {
     expanded,
     drawer,
     closeDrawer,
+    focusControl(control: HTMLElement | null) {
+      closeDrawer()
+      // Đợi dialog trả focus về nút mở thanh bên trước khi chuyển vào nội dung.
+      requestAnimationFrame(() => {
+        control?.focus({ preventScroll: true })
+        control?.scrollIntoView({ block: 'center' })
+      })
+    },
     toggle,
     settings,
     setSettings,
