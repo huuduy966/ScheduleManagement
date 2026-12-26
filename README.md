@@ -111,7 +111,7 @@ npm ci
   npm run dev
   ```
 
-  Mở `http://localhost:5173`: ứng dụng vào `/login`, không hiển thị dữ liệu mẫu, không tự fallback về mock khi lỗi mạng. Token JWT giữ trong bộ nhớ nên tải lại toàn trang (`F5`) sẽ cần đăng nhập lại.
+  Mở `http://localhost:5173`: ứng dụng vào `/login`, không hiển thị dữ liệu mẫu, không tự fallback về mock khi lỗi mạng. `accessToken` giữ trong bộ nhớ, `refreshToken` lưu ở `sessionStorage` để khôi phục phiên khi bấm `F5` trong cùng tab (tự xóa khi đóng tab hoặc đăng xuất; khởi động lại backend cũng cần đăng nhập lại).
 
 Xem chi tiết phím tắt, kéo thả, chuyển cảnh và vị trí chỉnh CSS/theme trong [frontend/README.md](frontend/README.md).
 

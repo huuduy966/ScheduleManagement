@@ -9,19 +9,13 @@ import NotesPage from './pages/NotesPage'
 import GroupsPage from './pages/GroupsPage'
 import SyncPage from './pages/SyncPage'
 import GoogleCallback, { googleCompletePath } from './features/sync/GoogleCallback'
+import { isGoogleCallbackRoute } from './features/auth/sessionStorage'
 
 export default function AppRoutes() {
-  const { id, permissions, invalidSource, mode } = useSession()
+  const { id, permissions, invalidSource, mode, restoring } = useSession()
   const { pathname, search, hash } = useLocation()
-  if (mode === 'api' && pathname === googleCompletePath)
-    return <GoogleCallback search={hash.slice(1)} />
-  const params = new URLSearchParams(search)
-  if (
-    mode === 'api' &&
-    (pathname === '/sync' || pathname === '/profile') &&
-    (params.has('code') || params.has('error'))
-  )
-    return <GoogleCallback search={search} />
+  if (mode === 'api' && isGoogleCallbackRoute(pathname, search))
+    return <GoogleCallback search={pathname === googleCompletePath ? hash.slice(1) : search} />
   if (invalidSource)
     return (
       <p role="alert">
@@ -30,6 +24,7 @@ export default function AppRoutes() {
     )
   if (pathname === '/login') return <LoginPage />
   if (pathname === '/register') return <RegisterPage />
+  if (restoring) return <p role="status">Đang khôi phục phiên…</p>
   if (!id) return <Navigate to="/login" replace state={{ from: pathname + search }} />
   return (
     <Routes>

@@ -26,9 +26,8 @@ async function setup(p: Page, request: APIRequestContext) {
   async function reload() {
     const url = p.url()
     await p.reload()
-    await expect(p).toHaveURL(/login$/)
-    await login()
     await expect(p).toHaveURL(url)
+    await expect(p.getByRole('heading', { name: 'Đăng nhập' })).toHaveCount(0)
   }
   async function create(data: object) {
     const r = await request.post(api + '/events', { headers, data })
@@ -642,3 +641,71 @@ for (const path of ['/profile', '/sync']) {
     expect(writes).toBe(0)
   })
 }
+
+test('F5 giữ phiên trên /notes, xoay refreshToken và đăng xuất xóa sạch sessionStorage', async ({
+  page: p,
+  request,
+}) => {
+  const { login, headers } = await setup(p, request)
+  const note = await request.post(api + '/notes', {
+    headers,
+    data: { noiDung: 'Ghi chú giữ phiên F5' },
+  })
+  expect(note.status()).toBe(201)
+  await p.goto('/notes')
+  await login()
+  await expect(p.getByText('Ghi chú giữ phiên F5')).toBeVisible()
+  const firstToken = await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))
+  expect(firstToken).toBeTruthy()
+  let refreshes = 0
+  p.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/auth/refresh')) refreshes++
+  })
+  await p.reload()
+  await expect(p).toHaveURL(/\/notes$/)
+  await expect(p.getByText('Ghi chú giữ phiên F5')).toBeVisible()
+  expect(refreshes).toBe(1)
+  const rotatedToken = await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))
+  expect(rotatedToken).toBeTruthy()
+  expect(rotatedToken).not.toBe(firstToken)
+  await p.getByRole('link', { name: 'Hồ sơ' }).click()
+  await button(p, 'Đăng xuất').click()
+  await expect(p).toHaveURL(/\/login$/)
+  expect(await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))).toBeNull()
+  await p.goto('/notes')
+  await expect(p).toHaveURL(/\/login$/)
+})
+
+test('refreshToken không hợp lệ trong sessionStorage sẽ xóa và về /login khi F5', async ({
+  page: p,
+}) => {
+  await p.goto('/login')
+  await p.evaluate(() => sessionStorage.setItem('astral.refreshToken', 'invalid-revoked-token'))
+  await p.goto('/notes')
+  await expect(p).toHaveURL(/\/login$/)
+  expect(await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))).toBeNull()
+})
+
+test('Callback OAuth không gọi /auth/refresh dù sessionStorage đang có refreshToken', async ({
+  page: p,
+  request,
+}) => {
+  const { login } = await setup(p, request)
+  await p.goto('/profile')
+  await login()
+  const saved = await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))
+  expect(saved).toBeTruthy()
+  let refreshes = 0
+  p.on('request', (r) => {
+    if (r.method() === 'POST' && r.url().endsWith('/auth/refresh')) refreshes++
+  })
+  for (const target of [
+    '/oauth/google/complete#result=linked&state=keep-session',
+    '/sync?code=sample&state=keep-session',
+  ]) {
+    await p.goto(target)
+    await expect(p.getByRole('status')).toContainText('Quay lại tab Astral')
+  }
+  expect(refreshes).toBe(0)
+  expect(await p.evaluate(() => sessionStorage.getItem('astral.refreshToken'))).toBe(saved)
+})

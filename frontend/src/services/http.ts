@@ -108,12 +108,15 @@ export function createHttpClient(config: HttpClientConfig = {}) {
     config.fetcher ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init))
   let tokens: SessionTokens | null = null
   let refreshing: Promise<AuthResponse> | null = null
+  let restored: { session: number; refreshToken: string; promise: Promise<AuthResponse> } | null =
+    null
   // Chỉ đổi phiên khi đăng nhập hoặc đăng xuất. Refresh chỉ xoay cặp token.
   let session = 0
 
   function setTokens(next: SessionTokens | null) {
     session++
     refreshing = null
+    restored = null
     tokens = next ? { ...next } : null
   }
   function assertCurrent(start: number) {
@@ -123,11 +126,9 @@ export function createHttpClient(config: HttpClientConfig = {}) {
     return tokens ? { ...tokens } : null
   }
 
-  async function doRefresh(): Promise<AuthResponse> {
-    if (!tokens?.refreshToken) throw fallbackProblem(401)
+  function exchangeRefresh(currentRefresh: string, notifyExpired: boolean): Promise<AuthResponse> {
     if (!refreshing) {
       const start = session
-      const currentRefresh = tokens.refreshToken
       refreshing = (async () => {
         const response = await fetcher(buildUrl(baseUrl, '/auth/refresh'), {
           method: 'POST',
@@ -142,13 +143,18 @@ export function createHttpClient(config: HttpClientConfig = {}) {
           refreshToken: data.refreshToken,
           hetHanLuc: data.hetHanLuc,
         }
+        if (notifyExpired) restored = null
         config.onSessionUpdate?.(data)
         return data
       })()
         .catch((error) => {
           assertCurrent(start)
-          setTokens(null)
-          config.onExpired?.()
+          if (notifyExpired) {
+            setTokens(null)
+            config.onExpired?.()
+          } else {
+            tokens = null
+          }
           throw error
         })
         .finally(() => {
@@ -156,6 +162,25 @@ export function createHttpClient(config: HttpClientConfig = {}) {
         })
     }
     return refreshing
+  }
+
+  async function doRefresh(): Promise<AuthResponse> {
+    if (!tokens?.refreshToken) throw fallbackProblem(401)
+    return exchangeRefresh(tokens.refreshToken, true)
+  }
+
+  function restoreSession(refreshToken: string): Promise<AuthResponse> {
+    if (!refreshToken) return Promise.reject(fallbackProblem(401))
+    if (restored && restored.session === session && restored.refreshToken === refreshToken) {
+      return restored.promise
+    }
+    const start = session
+    const promise = exchangeRefresh(refreshToken, false)
+    restored = { session: start, refreshToken, promise }
+    promise.catch(() => {
+      if (restored?.promise === promise) restored = null
+    })
+    return promise
   }
 
   async function request<T>(path: string, options: HttpOptions = {}, retried = false): Promise<T> {
@@ -208,7 +233,7 @@ export function createHttpClient(config: HttpClientConfig = {}) {
     return result as T
   }
 
-  return { baseUrl, getTokens, setTokens, request }
+  return { baseUrl, getTokens, setTokens, restoreSession, request }
 }
 
 export type HttpClient = ReturnType<typeof createHttpClient>

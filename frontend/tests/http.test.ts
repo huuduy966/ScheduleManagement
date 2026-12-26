@@ -220,4 +220,77 @@ describe('http client (FE-7.0)', () => {
       (err: unknown) => err instanceof Error && !isProblem(err),
     )
   })
+
+  test('restoreSession gộp lời gọi StrictMode (song song và sau khi xong) thành 1 POST', async () => {
+    const onSessionUpdate = vi.fn()
+    const onExpired = vi.fn()
+    let refreshCalls = 0
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      refreshCalls++
+      await new Promise((r) => setTimeout(r, 15))
+      return jsonResponse(sampleAuth('a2', 'r2'), 200)
+    })
+    const http = createHttpClient({ baseUrl: 'http://test/api', fetcher, onSessionUpdate, onExpired })
+
+    const [first, second] = await Promise.all([
+      http.restoreSession('r1'),
+      http.restoreSession('r1'),
+    ])
+    const third = await http.restoreSession('r1')
+    expect(refreshCalls).toBe(1)
+    expect(first.refreshToken).toBe('r2')
+    expect(second.refreshToken).toBe('r2')
+    expect(third.refreshToken).toBe('r2')
+    expect(http.getTokens()?.accessToken).toBe('a2')
+    expect(http.getTokens()?.refreshToken).toBe('r2')
+    expect(onSessionUpdate).toHaveBeenCalledTimes(1)
+    expect(onExpired).not.toHaveBeenCalled()
+  })
+
+  for (const status of [200, 401])
+    test('restoreSession bị hủy nếu đổi phiên (' + status + ') giữa chừng', async () => {
+      const onSessionUpdate = vi.fn()
+      const onExpired = vi.fn()
+      let finish!: (r: Response) => void
+      const waiting = new Promise<Response>((resolve) => {
+        finish = resolve
+      })
+      const http = createHttpClient({
+        baseUrl: 'http://test/api',
+        fetcher: async () => waiting,
+        onSessionUpdate,
+        onExpired,
+      })
+      const pending = http.restoreSession('r1')
+      http.setTokens(status === 401 ? sampleAuth('new-a', 'new-r') : null)
+      finish(jsonResponse(sampleAuth('late-a', 'late-r'), status))
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+      expect(http.getTokens()?.accessToken).toBe(status === 401 ? 'new-a' : undefined)
+      expect(onSessionUpdate).not.toHaveBeenCalled()
+      expect(onExpired).not.toHaveBeenCalled()
+    })
+
+  test('restoreSession lỗi 401 không gọi onExpired và cho phép thử lại', async () => {
+    const onExpired = vi.fn()
+    let calls = 0
+    const fetcher = vi.fn<typeof fetch>(async () => {
+      calls++
+      return calls === 1
+        ? jsonResponse({ status: 401, title: 'Unauthorized', maLoi: 'CHUA_XAC_THUC' }, 401)
+        : jsonResponse(sampleAuth('a2', 'r2'), 200)
+    })
+    const http = createHttpClient({ baseUrl: 'http://test/api', fetcher, onExpired })
+
+    await expect(http.restoreSession('r1')).rejects.toMatchObject({
+      status: 401,
+      maLoi: 'CHUA_XAC_THUC',
+    })
+    expect(http.getTokens()).toBeNull()
+    expect(onExpired).not.toHaveBeenCalled()
+
+    const retried = await http.restoreSession('r1')
+    expect(calls).toBe(2)
+    expect(retried.accessToken).toBe('a2')
+    expect(http.getTokens()?.refreshToken).toBe('r2')
+  })
 })

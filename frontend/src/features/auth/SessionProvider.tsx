@@ -7,6 +7,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import {
+  clearRefreshToken,
+  isGoogleCallbackRoute,
+  readRefreshToken,
+  writeRefreshToken,
+} from './sessionStorage'
 import { createLiveClient, createMockClient, getDataSource, type AppClient } from '../../services'
 import type { LoginRequest, RegisterRequest } from '../../types/auth'
 import type { GroupDto } from '../../types/group'
@@ -23,7 +29,10 @@ function useWorkspace() {
   const [client] = useState<AppClient>(() => {
     if (mode === 'api') {
       return createLiveClient({
-        onSessionUpdate: (authRes) => updateUserRef.current(authRes.nguoiDung),
+        onSessionUpdate: (authRes) => {
+          writeRefreshToken(authRes.refreshToken)
+          updateUserRef.current(authRes.nguoiDung)
+        },
         onExpired: () => expiredRef.current('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'),
       })
     }
@@ -44,6 +53,14 @@ function useWorkspace() {
     const initialId = client.getMockUser?.() ?? 0
     return initialId ? (client.mockDb?.teams.list(initialId) ?? []) : []
   })
+  const [initialRefresh] = useState<string | null>(() => {
+    if (mode !== 'api' || typeof window === 'undefined') return null
+    const { pathname, search } = window.location
+    if (pathname === '/login' || pathname === '/register') return null
+    if (isGoogleCallbackRoute(pathname, search)) return null
+    return readRefreshToken()
+  })
+  const [restoring, setRestoring] = useState<boolean>(() => Boolean(initialRefresh))
   const [revision, setRevision] = useState(0)
   const [permissions, setPermissions] = useState(0)
   const [expiredMessage, setExpiredMessage] = useState('')
@@ -54,10 +71,13 @@ function useWorkspace() {
       client.http?.setTokens(null)
       groupRequest.current++
       if (client.mockDb) client.mockDb.history.length = 0
-      if (client.mode === 'mock') {
+      if (client.mode === 'api') {
+        clearRefreshToken()
+      } else {
         sessionStorage.setItem('astral.signedOut', '1')
         client.setMockUser?.(0)
       }
+      setRestoring(false)
       setUser(null)
       setGroups([])
       setExpiredMessage(reason)
@@ -69,6 +89,37 @@ function useWorkspace() {
     expiredRef.current = clearSession
     updateUserRef.current = (next) => setUser(next)
   }, [clearSession])
+
+  useEffect(() => {
+    if (client.mode !== 'api' || !initialRefresh || !client.http) return
+    let active = true
+    const request = ++groupRequest.current
+    client.http
+      .restoreSession(initialRefresh)
+      .then(async (authRes) => {
+        if (!active) return
+        writeRefreshToken(authRes.refreshToken)
+        setExpiredMessage('')
+        setUser(authRes.nguoiDung)
+        const nextGroups = await client.groups.list().catch(() => [])
+        if (!active || request !== groupRequest.current) return
+        setGroups(nextGroups)
+        setRevision((n) => n + 1)
+        setRestoring(false)
+      })
+      .catch((err) => {
+        if (!active) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        clearRefreshToken()
+        client.http?.setTokens(null)
+        setUser(null)
+        setGroups([])
+        setRestoring(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [client, initialRefresh])
 
   const id = user?.maND ?? 0
 
@@ -117,6 +168,8 @@ function useWorkspace() {
           refreshToken: authRes.refreshToken,
           hetHanLuc: authRes.hetHanLuc,
         })
+        writeRefreshToken(authRes.refreshToken)
+        setRestoring(false)
       } else {
         if (authRes.nguoiDung.maND === 101) sessionStorage.removeItem('astral.signedOut')
         else sessionStorage.setItem('astral.signedOut', '1')
@@ -187,6 +240,7 @@ function useWorkspace() {
     id,
     user,
     groups,
+    restoring,
     revision,
     permissions,
     expiredMessage,
