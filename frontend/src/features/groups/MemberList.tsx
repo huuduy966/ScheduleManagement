@@ -28,6 +28,10 @@ export default function MemberList({
       setMembers(rows)
       setError('')
     } catch (err) {
+      setMembers([])
+      if (isProblem(err) && (err.status === 403 || err.status === 404)) {
+        await refreshGroups().catch(() => {})
+      }
       setError(
         isProblem(err)
           ? message(err)
@@ -38,7 +42,7 @@ export default function MemberList({
     } finally {
       setLoading(false)
     }
-  }, [client, group])
+  }, [client, group, refreshGroups])
 
   useEffect(() => {
     loadMembers()

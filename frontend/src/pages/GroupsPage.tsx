@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { Users } from 'lucide-react'
+import { NavLink, Link, useNavigate, useParams } from 'react-router'
+import { useShell } from '../components/layout/AppShell'
+import styles from '../components/layout/context.module.css'
+import { palette } from '../mocks/fixtures'
+import { Users, Plus } from 'lucide-react'
 import { Button, Checkbox } from '../components/ui/Controls'
 import { Toast } from '../components/ui/Feedback'
 import { Workspace, Confirm, css } from '../components/layout/Workspace'
@@ -14,7 +17,10 @@ export default function GroupsPage() {
   const navigate = useNavigate()
   const { client, groups, refreshGroups } = useSession()
   const group = groups.find((g) => g.maNhom === Number(maNhom))
-  const [editing, setEditing] = useState(false)
+  const { closeDrawer, open } = useShell()
+  const [editing, setEditing] = useState<'create' | 'rename'>()
+  const [retry, setRetry] = useState(0)
+  const [loadError, setLoadError] = useState('')
   const [remove, setRemove] = useState(false)
   const [pendingSharing, setPendingSharing] = useState<boolean | null>(null)
   const [notice, setNotice] = useState('')
@@ -27,6 +33,8 @@ export default function GroupsPage() {
       setLoading(false)
       return
     }
+    setLoading(true)
+    setLoadError('')
     refreshGroups()
       .then(() => {
         if (active) setLoading(false)
@@ -34,26 +42,88 @@ export default function GroupsPage() {
       .catch((err) => {
         if (!active) return
         setLoading(false)
-        setError(isProblem(err) ? message(err) : 'Không thể tải danh sách nhóm.')
+        setLoadError(isProblem(err) ? message(err) : 'Không thể tải danh sách nhóm.')
       })
     return () => {
       active = false
     }
-  }, [client.mode, refreshGroups])
+  }, [client.mode, refreshGroups, retry])
+
+  function handleGroupError(err: unknown, fallback: string) {
+    if (isProblem(err) && (err.status === 403 || err.status === 404)) {
+      setRetry((n) => n + 1)
+    }
+    setError(isProblem(err) ? message(err) : fallback)
+  }
+
+  const ready = !loading && !loadError
+  const action = (
+    <Button
+      primary
+      disabled={!ready}
+      onClick={() => {
+        closeDrawer()
+        setNotice('')
+        setEditing('create')
+      }}
+    >
+      <Plus size={16} />
+      Tạo nhóm
+    </Button>
+  )
+  const tools = (
+    <div role="group" aria-label="Danh sách nhóm" className={styles.panel}>
+      <h2>Danh sách nhóm</h2>
+      <NavLink end to="/groups" className={styles.item} onClick={closeDrawer}>
+        <Users size={16} />
+        Tất cả nhóm
+        {ready && (
+          <span aria-hidden className={styles.count}>
+            {groups.length}
+          </span>
+        )}
+      </NavLink>
+      {ready &&
+        groups.map((g) => (
+          <NavLink
+            key={g.maNhom}
+            end
+            className={styles.item}
+            to={'/groups/' + g.maNhom}
+            onClick={closeDrawer}
+            title={g.tenNhom}
+          >
+            <span aria-hidden className={styles.marker} data-color={palette(g.maNhom)} />
+            <span className={styles.name}>{g.tenNhom}</span>
+          </NavLink>
+        ))}
+    </div>
+  )
 
   return (
-    <Workspace title={group?.tenNhom ?? 'Nhóm của tôi'}>
-      {error && <p role="alert">{error}</p>}
-      {!maNhom ? (
+    <Workspace
+      title={ready && group ? group.tenNhom : 'Nhóm của tôi'}
+      action={action}
+      tools={tools}
+    >
+      {error && ready && group && <p role="alert">{error}</p>}
+      {loadError ? (
+        <p role="alert">
+          {loadError} <Button onClick={() => setRetry((n) => n + 1)}>Thử lại</Button>
+        </p>
+      ) : loading ? (
+        <p role="status">Đang tải danh sách nhóm…</p>
+      ) : !maNhom ? (
         <>
-          <div className={css.actions}>
-            <Button primary disabled={loading} onClick={() => setEditing(true)}>
-              <Users size={16} />
-              Tạo nhóm
-            </Button>
-          </div>
-          {loading && <p role="status">Đang tải danh sách nhóm…</p>}
-          {!loading && !groups.length && <section>Bạn chưa tham gia nhóm nào.</section>}
+          {!groups.length && (
+            <div className={styles.empty}>
+              <span>
+                <Users size={26} />
+              </span>
+              <h2>Bạn chưa tham gia nhóm nào.</h2>
+              <p>Chọn “Tạo nhóm” để bắt đầu.</p>
+            </div>
+          )}
           <div className={css.cards}>
             {groups.map((g) => (
               <article key={g.maNhom}>
@@ -70,10 +140,8 @@ export default function GroupsPage() {
         </>
       ) : (
         <>
-          <Link to="/groups">← Tất cả nhóm</Link>
-          {loading ? (
-            <p role="status">Đang tải thông tin nhóm…</p>
-          ) : !group ? (
+          {!open && <Link to="/groups">← Tất cả nhóm</Link>}
+          {!group ? (
             <section role="alert">Nhóm không tồn tại hoặc bạn không còn quyền truy cập.</section>
           ) : (
             <div className={css.columns}>
@@ -96,7 +164,7 @@ export default function GroupsPage() {
                           await refreshGroups()
                           setNotice(next ? 'Đã mở lịch chung.' : 'Đã tắt lịch chung.')
                         } catch (err) {
-                          setError(isProblem(err) ? message(err) : 'Không thể đổi chia sẻ.')
+                          handleGroupError(err, 'Không thể đổi chia sẻ.')
                         } finally {
                           setPendingSharing(null)
                         }
@@ -104,7 +172,7 @@ export default function GroupsPage() {
                     />
                     <small>Tắt lịch chung vẫn giữ quyền xem từng sự kiện đã cấp riêng.</small>
                     <div className={css.actions}>
-                      <Button onClick={() => setEditing(true)}>Đổi tên</Button>
+                      <Button onClick={() => setEditing('rename')}>Đổi tên</Button>
                       <Button onClick={() => setRemove(true)}>Xóa nhóm</Button>
                     </div>
                   </>
@@ -119,8 +187,14 @@ export default function GroupsPage() {
           )}
         </>
       )}
-      {editing && <SharingForm group={group} close={() => setEditing(false)} saved={setNotice} />}
-      {remove && group && (
+      {(editing === 'create' || (editing === 'rename' && group?.laTruongNhom)) && (
+        <SharingForm
+          group={editing === 'rename' ? group : undefined}
+          close={() => setEditing(undefined)}
+          saved={setNotice}
+        />
+      )}
+      {remove && group?.laTruongNhom && (
         <Confirm
           title={'Xóa nhóm “' + group.tenNhom + '” và lịch nhóm?'}
           close={() => setRemove(false)}
@@ -130,7 +204,7 @@ export default function GroupsPage() {
               await refreshGroups()
               navigate('/groups', { replace: true })
             } catch (err) {
-              setError(isProblem(err) ? message(err) : 'Không thể xóa nhóm.')
+              handleGroupError(err, 'Không thể xóa nhóm.')
             }
           }}
         />

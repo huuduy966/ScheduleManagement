@@ -22,7 +22,9 @@ test('Một sidebar xuyên suốt và giữ vị trí lịch qua điều hướn
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
     await expect(page.getByRole('navigation')).toHaveCount(1)
     await expect(link(page, name)).toHaveAttribute('aria-current', 'page')
-    await expect(page.locator('aside [aria-current=page]')).toHaveCount(1)
+    await expect(
+      page.locator('aside nav [aria-current=page], aside footer [aria-current=page]'),
+    ).toHaveCount(1)
     await expect(button(page, 'Đổi sáng tối')).toHaveCount(1)
     await expect(group).toHaveCount(0)
     expect(await nav.boundingBox()).toEqual(start)

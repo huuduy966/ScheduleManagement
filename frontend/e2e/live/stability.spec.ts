@@ -85,7 +85,7 @@ test('F7.4 mất phản hồi POST khi đã có nhóm trùng tên', async ({ pag
   ).toBe(201)
   await p.goto('/groups')
   await login()
-  await expect(p.getByText(tenNhom)).toBeVisible()
+  await expect(p.getByRole('main').getByText(tenNhom)).toBeVisible()
   let writes = 0
   await p.route(endpoint, async (route) => {
     if (route.request().method() !== 'POST') return route.continue()
@@ -98,7 +98,7 @@ test('F7.4 mất phản hồi POST khi đã có nhóm trùng tên', async ({ pag
   await p.getByLabel('Tên nhóm').fill(tenNhom)
   await button(p, 'Lưu nhóm').click()
   await expect(p.getByRole('dialog')).toHaveCount(0)
-  await expect(p.getByText(tenNhom)).toHaveCount(2)
+  await expect(p.getByRole('main').getByText(tenNhom)).toHaveCount(2)
   expect(writes).toBe(1)
 })
 
@@ -134,12 +134,12 @@ test('F7.4 nhóm và ghi chú chỉ POST một lần dù mất phản hồi ho�
     await expect(p.getByRole('alert')).toContainText('Chưa xác định')
     await button(p, 'Kiểm tra lại').click()
     await expect(p.getByRole('dialog')).toHaveCount(0)
-    await expect(p.getByText(title, { exact: true })).toBeVisible()
+    await expect(p.getByRole('main').getByText(title, { exact: true })).toBeVisible()
     expect(posts).toBe(1)
     expect(reads).toBe(group ? 3 : 2)
     await p.unroute(endpoint)
     await reload()
-    await expect(p.getByText(title, { exact: true })).toHaveCount(1)
+    await expect(p.getByRole('main').getByText(title, { exact: true })).toHaveCount(1)
     const result = await request.get(endpoint, { headers })
     expect(await result.json()).toHaveLength(1)
     console.log(path, { posts, reads, afterReload: 1 })
@@ -189,7 +189,7 @@ test('F7.3 tìm ghi chú ngoài 180 ngày và không tải lại danh sách sau 
   await find.fill('Cá nhân xa')
   await expect(p.locator('article')).toHaveCount(1)
   await find.fill('Sự kiện nhóm xa')
-  await p.getByLabel('Tháng sự kiện').fill('2028-01')
+  await p.getByRole('textbox', { name: 'Tháng sự kiện', exact: true }).fill('2028-01')
   await expect(p.locator('article')).toContainText('Sự kiện nhóm xa')
   let reads = 0
   p.on('request', (r) => {
@@ -325,4 +325,103 @@ test('F7.3 M4 lịch dày trên PostgreSQL, mở đúng bản ghi sau tải lạ
   await dialog.locator('[data-id="' + rows[9].maSuKien + '"]').click()
   await expect(dialog).toHaveAccessibleName(rows[9].tieuDe)
   await shot(p, 'F7.3-M4-detail')
+})
+
+test('Điều hướng nhóm không sửa nhầm, tự loại nhóm vừa mất quyền hoặc bị xóa', async ({
+  page: p,
+  request,
+}) => {
+  const { headers, login } = await setup(p, request)
+  const endpoint = api + '/groups'
+  const make = await request.post(endpoint, {
+    headers,
+    data: { tenNhom: 'Nhóm ban đầu', moLichChung: false },
+  })
+  expect(make.status()).toBe(201)
+  const { maNhom } = await make.json()
+  await p.goto('/groups/' + maNhom)
+  await login()
+  await button(p, 'Tạo nhóm').click()
+  await p.getByLabel('Tên nhóm').fill('Nhóm mới')
+  const [saved] = await Promise.all([
+    p.waitForResponse((r) => r.url() === endpoint && r.request().method() === 'POST'),
+    button(p, 'Lưu nhóm').click(),
+  ])
+  expect(saved.status()).toBe(201)
+  const sidebar = p.getByRole('group', { name: 'Danh sách nhóm' })
+  await expect(sidebar.getByRole('link', { name: 'Nhóm mới' })).toBeVisible()
+  await expect(p.getByRole('heading', { level: 1 })).toHaveText('Nhóm ban đầu')
+  const groups = await (await request.get(endpoint, { headers })).json()
+  expect(groups.map((g: { tenNhom: string }) => g.tenNhom).sort()).toEqual([
+    'Nhóm ban đầu',
+    'Nhóm mới',
+  ])
+  const deleted = await request.delete(endpoint + '/' + maNhom, { headers })
+  expect(deleted.ok()).toBeTruthy()
+  await p.getByLabel('Mở lịch chung', { exact: true }).click()
+  await expect(p.getByRole('alert')).toContainText('không còn quyền')
+  await expect(sidebar.getByRole('link', { name: 'Nhóm ban đầu' })).toHaveCount(0)
+  await expect(button(p, 'Đổi tên')).toHaveCount(0)
+  await expect(p.getByLabel('Mã người dùng')).toHaveCount(0)
+})
+
+test('Chỉ dùng tháng mới nhất và lọc ghi chú tại chỗ không gửi thêm yêu cầu', async ({
+  page: p,
+  request,
+}) => {
+  const { login, headers, create } = await setup(p, request)
+  const res = await request.post(api + '/groups', {
+    headers,
+    data: { tenNhom: 'Nhóm kiểm thử', moLichChung: true },
+  })
+  const { maNhom } = await res.json()
+  for (const month of ['01', '02']) {
+    const day = '2028-' + month + '-10'
+    const event = await create({
+      maNhom,
+      tieuDe: 'Lịch học ' + month,
+      ngayBatDau: day,
+      ngayKetThuc: day,
+      cheDoXem: 'CongKhai',
+    })
+    const note = await request.post(api + '/notes', {
+      headers,
+      data: { maSuKien: event.maSuKien, noiDung: 'Bài tập ' + month },
+    })
+    expect(note.status()).toBe(201)
+  }
+  await p.goto('/notes')
+  await login()
+  const month = p.getByRole('textbox', { name: 'Tháng sự kiện', exact: true })
+  await expect(button(p, 'Viết ghi chú')).toBeEnabled()
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const jan = (url: URL) =>
+    url.pathname === '/api/events' && !!url.searchParams.get('from')?.startsWith('2028-01')
+  await p.route(jan, async (r) => {
+    const response = await r.fetch()
+    await gate
+    await r.fulfill({ response })
+  })
+  const pending = p.waitForRequest((request) => jan(new URL(request.url())))
+  await month.fill('01/2028')
+  await pending
+  await month.fill('02/2028')
+  await expect(p.getByRole('article')).toContainText('Bài tập 02')
+  const delivered = p.waitForResponse((response) => jan(new URL(response.url())))
+  release()
+  await delivered
+  let reads = 0
+  p.on('request', (r) => {
+    if (r.url().startsWith(api + '/')) reads++
+  })
+  await button(p, 'Cá nhân').click()
+  await expect(p.getByRole('article')).toHaveCount(0)
+  await p.getByRole('searchbox').fill('LỊCH HỌC')
+  await button(p, 'Nhóm').click()
+  await expect(p.getByRole('article')).toHaveCount(1)
+  await expect(p.getByRole('article')).toContainText('Bài tập 02')
+  expect(reads).toBe(0)
 })

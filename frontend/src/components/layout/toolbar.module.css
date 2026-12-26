@@ -132,6 +132,12 @@
   .toolbar[data-calendar='false'] {
     height: 66px;
   }
+  .toolbar[data-calendar='false']:has(input[type='search']) {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 8px;
+    height: 116px;
+  }
   .toolbar[data-calendar='true'] {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px 44px 44px;

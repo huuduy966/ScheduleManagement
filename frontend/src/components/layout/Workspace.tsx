@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom'
+import { useShell } from './AppShell'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Toolbar } from './Toolbar'
@@ -8,26 +10,22 @@ import { Dialog } from '../ui/Feedback'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import css from './workspace.module.css'
 export { css }
-export function Workspace({
-  title,
-  children,
-  guest = false,
-}: {
+type WorkspaceProps = {
   title: string
   children: ReactNode
   guest?: boolean
-}) {
+  action?: ReactNode
+  tools?: ReactNode
+  toolbar?: ReactNode
+}
+export function Workspace({ title, children, guest, action, tools, toolbar }: WorkspaceProps) {
   const { pathname } = useLocation()
+  const fallback = useLoadState()
   if (!guest)
     return (
-      <>
-        <Toolbar title={title} />
-        <div className={css.content} key={pathname}>
-          <div className={css.body}>
-            <LoadState>{children}</LoadState>
-          </div>
-        </div>
-      </>
+      <Page title={title} action={!fallback && action} tools={!fallback && tools} toolbar={toolbar}>
+        {fallback ?? children}
+      </Page>
     )
   return (
     <div className={css.sky}>
@@ -43,12 +41,28 @@ export function Workspace({
           <h1>{title}</h1>
           <i aria-hidden />
         </div>
-        <LoadState>{children}</LoadState>
+        {fallback ?? children}
       </main>
     </div>
   )
 }
-function LoadState({ children }: { children: ReactNode }) {
+function Page({ title, action, tools, toolbar, children }: WorkspaceProps) {
+  const shell = useShell()
+  return (
+    <>
+      <Toolbar title={title}>
+        {toolbar}
+        {!shell.open && action}
+      </Toolbar>
+      {shell.open && shell.action && action && createPortal(action, shell.action)}
+      {shell.open && shell.tools && tools && createPortal(tools, shell.tools)}
+      <div className={css.content}>
+        <div className={css.body}>{children}</div>
+      </div>
+    </>
+  )
+}
+function useLoadState() {
   const [state, set] = useState(navigator.onLine ? 'loading' : 'error')
   useEffect(() => {
     const offline = () => set('error')
@@ -73,7 +87,7 @@ function LoadState({ children }: { children: ReactNode }) {
         </Button>
       </section>
     )
-  return children
+  return null
 }
 export function Confirm({
   title,

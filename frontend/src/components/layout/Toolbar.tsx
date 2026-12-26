@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   PanelLeftOpen,
   PanelLeftClose,
@@ -14,9 +15,23 @@ import { SettingsDialog } from './SettingsDialog'
 import css from './toolbar.module.css'
 
 type Props =
-  | { title: string; calendar?: never; search?: never; help?: never; create?: never }
-  | { title?: never; calendar: Calendar; search: () => void; help: () => void; create: () => void }
-export function Toolbar({ calendar: c, title, search, help, create }: Props) {
+  | {
+      title: string
+      children?: ReactNode
+      calendar?: never
+      search?: never
+      help?: never
+      create?: never
+    }
+  | {
+      title?: never
+      children?: never
+      calendar: Calendar
+      search: () => void
+      help: () => void
+      create: () => void
+    }
+export function Toolbar({ calendar: c, title, search, help, create, children }: Props) {
   const { toggle, open, settings } = useShell()
   return (
     <>
@@ -66,6 +81,7 @@ export function Toolbar({ calendar: c, title, search, help, create }: Props) {
             {title}
           </h1>
         )}
+        {children}
         <div className={css.theme}>
           <ThemeToggle />
         </div>
