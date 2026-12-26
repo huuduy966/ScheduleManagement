@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import SecretStr, field_validator
+from pydantic import AnyHttpUrl, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: SecretStr | None = None
     GOOGLE_CLIENT_ID: str | None = None
     GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    GOOGLE_FRONTEND_ORIGIN: str = "http://localhost:5173"
     GOOGLE_REDIRECT_URI: str | None = None
     GOOGLE_TOKEN_ENCRYPTION_KEY: SecretStr | None = None
     API_PREFIX: str = "/api"
@@ -24,6 +25,15 @@ class Settings(BaseSettings):
     GOOGLE_SYNC_ENABLED: bool = False
     GOOGLE_SERVICE_ACCOUNT_FILE: str | None = None
     GOOGLE_CALENDAR_DEFAULT_TZ: str = "Asia/Ho_Chi_Minh"
+
+    @field_validator("GOOGLE_FRONTEND_ORIGIN")
+    @classmethod
+    def validate_google_origin(cls, value: str) -> str:
+        url = AnyHttpUrl(value)
+        if (url.username or url.password or url.query is not None or url.fragment is not None or url.path != "/"
+                or (url.scheme != "https" and url.host not in ("localhost", "127.0.0.1", "[::1]"))):
+            raise ValueError("Cần origin HTTPS của Astral hoặc HTTP trên localhost")
+        return str(url).rstrip("/")
 
     @field_validator("JWT_SECRET_KEY")
     @classmethod

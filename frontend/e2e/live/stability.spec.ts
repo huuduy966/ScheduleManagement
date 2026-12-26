@@ -524,15 +524,13 @@ test('Hồ sơ nhận hủy và cấp quyền qua tab phụ, không tự đồng
     await button(p, 'Liên kết Google').click()
     const tab = await popup
     await tab.waitForURL('**/consent-test**')
-    await tab.goto(redirect + '?state=' + state + '&' + result)
-    await expect(tab).toHaveURL(redirect)
-    await expect(tab.locator('aside,main')).toHaveCount(0)
+    await tab.goto(redirect + '?state=' + state + '&' + result, { waitUntil: 'commit' })
+    await expect.poll(() => tab.isClosed()).toBe(true)
     if (state === 'cancel') {
       await expect(p.getByRole('alert')).toContainText('từ chối')
       expect(posts).toBe(0)
       state = 'accept'
     } else await expect(button(p, 'Hủy liên kết')).toBeVisible()
-    await tab.close()
   }
   await p.getByRole('link', { name: 'Đồng bộ' }).click()
   await expect(button(p, 'Google · Đã liên kết')).toBeVisible()
@@ -575,3 +573,72 @@ test('Chờ cập nhật chia sẻ xong trước khi đổi tên nhóm', async (
   await expect(button(p, 'Đổi tên')).toBeEnabled()
   await expect(sharing).toBeChecked()
 })
+
+for (const path of ['/profile', '/sync']) {
+  test('Callback backend tự đóng và kiểm tra hồ sơ tại ' + path, async ({ page: p, request }) => {
+    const { login, headers } = await setup(p, request)
+    await p.goto(path)
+    await login()
+    const origin = new URL(p.url()).origin
+    const me = await (await request.get(api + '/users/me', { headers })).json()
+    let reads = 0,
+      writes = 0,
+      linked = false
+    const action = button(p, 'Liên kết Google')
+    await p.route(api + '/users/me', (r) => {
+      reads++
+      return r.fulfill({
+        json: { ...me, daLienKetGoogle: linked, emailGoogle: linked ? me.email : null },
+      })
+    })
+    await p.route(api + '/sync/google', (r) => {
+      writes++
+      return r.abort()
+    })
+    let state = ''
+    await p.route(api + '/auth/google/link', (r) => {
+      if (r.request().method() !== 'GET') {
+        writes++
+        return r.abort()
+      }
+      const params = new URLSearchParams({ state, redirect_uri: api + '/auth/google/callback' })
+      return r.fulfill({ json: { state, url: origin + '/consent-test?' + params } })
+    })
+    await p
+      .context()
+      .route('**/consent-test**', (r) => r.fulfill({ body: 'Consent', contentType: 'text/html' }))
+    // Trình duyệt chặn popup ở lần đầu. Liên kết dự phòng vẫn phải mở đúng lượt.
+    await p.evaluate(() => {
+      const open = window.open
+      window.open = () => {
+        window.open = open
+        return null
+      }
+    })
+    for (const result of ['denied', 'failed', 'unconfirmed', 'linked']) {
+      state = result + '-test'
+      const popup = p.context().waitForEvent('page')
+      await action.click()
+      if (result === 'denied') await p.getByRole('link', { name: 'Mở Google để liên kết' }).click()
+      const tab = await popup
+      await tab.waitForURL('**/consent-test**')
+      linked = result === 'linked'
+      const status = result === 'unconfirmed' ? 'linked' : result
+      await tab.goto(origin + '/oauth/google/complete#result=' + status + '&state=' + state, {
+        waitUntil: 'commit',
+      })
+      await expect.poll(() => tab.isClosed(), { timeout: 5000 }).toBe(true)
+      await expect(p).toHaveURL(path)
+      if (linked) {
+        await expect(button(p, 'Hủy liên kết')).toBeVisible()
+        await expect(p.getByText('Liên kết Google thành công.')).toBeVisible()
+      } else {
+        await expect(p.getByRole('alert')).toContainText(
+          result === 'denied' ? 'từ chối' : result === 'failed' ? 'Không thể' : 'Chưa thấy',
+        )
+      }
+    }
+    expect(reads).toBe(2)
+    expect(writes).toBe(0)
+  })
+}

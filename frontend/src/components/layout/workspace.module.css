@@ -48,7 +48,8 @@
   gap: 18px;
   grid-template-columns: minmax(0, 1fr);
 }
-.sky main {
+.sky main,
+.sky .guest {
   width: min(960px, 92%);
   margin: clamp(20px, 5vh, 60px) auto 70px;
   display: grid;

@@ -154,7 +154,7 @@ Google đã chuyển màn hình `OAuth consent screen` cũ sang giao diện **Go
    - **Authorized redirect URIs** — chọn **một** trong hai cách (không trộn lẫn):
      - **Cách A — Khuyên dùng khi demo cả Web Astral lẫn Swagger:**
        `http://127.0.0.1:8000/api/auth/google/callback`
-       *(Backend tự đổi mã OAuth. Trên Astral UI, bấm **Liên kết Google** sẽ mở tab mới nên giữ nguyên được phiên JWT trên tab chính; hoàn tất xong quay lại bấm **Kiểm tra lại trạng thái**.)*
+       *(Backend tự đổi mã OAuth rồi chuyển popup về trang hoàn tất của Astral. Tab chính giữ phiên đăng nhập.)*
      - **Cách B — Redirect về trang frontend SPA:**
        `http://localhost:5173/sync` (hoặc `/profile`)
        *(Astral mở tab mới để xác thực và gửi kết quả về tab gốc qua `BroadcastChannel`, giữ nguyên phiên JWT trong bộ nhớ trên tab gốc. Nếu trình duyệt chặn tab mới, cho phép popup rồi thử lại.)*
@@ -169,25 +169,29 @@ cd backend
 .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Mở `.env` ở thư mục gốc `ScheduleManagement`, bỏ dấu `#` và điền đủ **5 biến**:
+Mở `.env` ở thư mục gốc `ScheduleManagement`, bỏ dấu `#` và điền các biến sau:
 
 ```dotenv
 GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=your-client-secret
 GOOGLE_REDIRECT_URI=http://127.0.0.1:8000/api/auth/google/callback
+GOOGLE_FRONTEND_ORIGIN=http://localhost:5173
 GOOGLE_TOKEN_ENCRYPTION_KEY=chuoi-fernet-vua-sinh
 GOOGLE_SYNC_ENABLED=true
 ```
 
 > **Quan trọng:** `GOOGLE_REDIRECT_URI` phải khớp **từng ký tự** (kể cả `127.0.0.1` vs `localhost`, `http`, cổng, đường dẫn) với Authorized redirect URI đã đăng ký trên Google Cloud Console. Khởi động lại `uvicorn` (giữ **1 worker**) sau khi sửa `.env`. Không bao giờ commit `.env`, client secret hoặc khóa Fernet lên GitHub.
 
+Với Cách A, đặt `GOOGLE_FRONTEND_ORIGIN` trùng giao thức, tên máy và cổng của tab Astral, đồng thời cho phép origin đó trong `CORS_ORIGINS`. Mặc định là `http://localhost:5173`. Chỉ dùng HTTP trên loopback. Máy chủ frontend cần chuyển đường dẫn `/oauth/google/complete` về ứng dụng SPA. Đường dẫn này chỉ nhận kết quả từ backend, không cần đăng ký thêm trên Google.
+
 ### Bước 3 · Liên kết và đồng bộ
 
 **Từ giao diện Astral (`/profile` hoặc `/sync`, khi `VITE_DATA_SOURCE=api`):**
 1. Đăng nhập tài khoản cá nhân → vào **Hồ sơ** hoặc **Đồng bộ**.
 2. Bấm **Liên kết Google** → xác thực bằng Gmail đã thêm vào Test users và cấp quyền.
-   - Với **Cách A**: tab mới hiển thị `{"status":"linked"}`, quay lại tab Astral bấm **Kiểm tra lại trạng thái** → thấy email Google đã liên kết.
+   - Với **Cách A**, backend trả 303 tới `/oauth/google/complete`. Popup gửi kết quả qua BroadcastChannel và tự đóng khi tab gốc xác nhận đã nhận. Tab gốc đọc lại hồ sơ, không gửi lại mã Google.
    - Với **Cách B**: tab phụ chuyển `?code=...&state=...` (hoặc `?error=...`) về tab gốc qua `BroadcastChannel`; tab gốc kiểm tra `state`, gọi `POST /api/auth/google/link` đúng 1 lần rồi đọc lại hồ sơ.
+   - Giữ tab ban đầu ở trang đang liên kết. Nếu popup bị chặn, bấm **Mở Google để liên kết**. Nếu trình duyệt không tự đóng cửa sổ, đóng thủ công và trở về tab cũ. Với Cách A, mở **Chưa nhận được kết quả?** để kiểm tra lại khi cần.
 3. Tại `/sync`, chọn lịch (**Cá nhân** hoặc **Nhóm** bạn làm trưởng nhóm) rồi bấm **Đồng bộ ngay** (`POST /api/sync/google` với `huongDongBo: "HaiChieu"`). Sau khi xong, hệ thống hiện số lượng `Đẩy lên`, `Kéo về`, `Lỗi`, `Chờ đối soát` và tải lại trạng thái từng sự kiện (`NoiBo`, `ChoDongBo`, `DaDongBo`, `LoiDongBo`, `ChoDoiSoat`).
 4. Khi muốn ngắt kết nối: bấm **Hủy liên kết** (`DELETE /api/auth/google/link` → `204`).
 

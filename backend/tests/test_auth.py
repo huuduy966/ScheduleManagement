@@ -131,9 +131,19 @@ def test_google_link_uses_one_time_state_and_encrypts_token(auth_client, monkeyp
                        json={**payload, 'state': 'invalid'}).status_code == 400
     if direct:
         assert client.post('/api/auth/google/link', headers=headers, json=payload).status_code == 400
-    callback = client.get('/api/auth/google/callback', params={'code': 'fake-code', 'state': payload['state']})
+
+    def callback_request():
+        return client.get('/api/auth/google/callback', follow_redirects=False,
+                          params={'code': 'fake-code', 'state': payload['state']})
+
+    callback = callback_request()
     if direct:
-        assert callback.status_code == 200 and callback.json()['status'] == 'linked'
+        assert callback.status_code == 303
+        destination = settings.GOOGLE_FRONTEND_ORIGIN + '/oauth/google/complete'
+        assert callback.headers['location'] == destination + '#result=linked&state=' + payload['state']
+        assert callback.headers['referrer-policy'] == 'no-referrer'
+        replay = callback_request()
+        assert replay.headers['location'] == destination + '#result=invalid'
         assert callback.headers['cache-control'] == 'no-store'
     else:
         assert callback.status_code == 400
@@ -159,3 +169,30 @@ def test_google_link_uses_one_time_state_and_encrypts_token(auth_client, monkeyp
     with pytest.raises(AppError) as exc:
         personal_calendar(db, user['maND'])
     assert exc.value.status == 409
+
+
+@pytest.mark.parametrize(('params', 'result'), [
+    ({'error': 'access_denied'}, 'denied'),
+    ({'error': 'other', 'code': 'ignored'}, 'failed'),
+    ({}, 'failed'),
+    ({'code': 'bad-code'}, 'failed'),
+])
+def test_google_redirect_failure_consumes_state(auth_client, monkeypatch, params, result):
+    from app.services.task import google_oauth
+
+    client, db = auth_client
+    monkeypatch.setattr(settings, 'GOOGLE_CLIENT_ID', 'test')
+    monkeypatch.setattr(settings, 'GOOGLE_CLIENT_SECRET', SecretStr('test'))
+    monkeypatch.setattr(settings, 'GOOGLE_TOKEN_ENCRYPTION_KEY', SecretStr(Fernet.generate_key().decode()))
+    monkeypatch.setattr(settings, 'GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/auth/google/callback')
+    state = google_oauth.authorization_url(db, 12).state
+    mock = MagicMock()
+    mock.return_value.__enter__.return_value.post.side_effect = google_oauth.httpx.TimeoutException('timeout')
+    monkeypatch.setattr(google_oauth.httpx, 'Client', mock)
+    response = client.get('/api/auth/google/callback', follow_redirects=False,
+                          params={**params, 'state': state, 'next': 'https://example.org/'})
+    assert response.status_code == 303
+    assert response.headers['location'] == (
+        settings.GOOGLE_FRONTEND_ORIGIN + '/oauth/google/complete#result=' + result + '&state=' + state)
+    assert google_oauth.pending_user(state) is None
+    assert mock.call_count == int(params.get('code') == 'bad-code')

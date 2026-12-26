@@ -8,11 +8,13 @@ import ProfilePage from './pages/ProfilePage'
 import NotesPage from './pages/NotesPage'
 import GroupsPage from './pages/GroupsPage'
 import SyncPage from './pages/SyncPage'
-import GoogleCallback from './features/sync/GoogleCallback'
+import GoogleCallback, { googleCompletePath } from './features/sync/GoogleCallback'
 
 export default function AppRoutes() {
   const { id, permissions, invalidSource, mode } = useSession()
-  const { pathname, search } = useLocation()
+  const { pathname, search, hash } = useLocation()
+  if (mode === 'api' && pathname === googleCompletePath)
+    return <GoogleCallback search={hash.slice(1)} />
   const params = new URLSearchParams(search)
   if (
     mode === 'api' &&

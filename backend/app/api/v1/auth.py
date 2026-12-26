@@ -1,6 +1,7 @@
 from typing import Annotated
-from urllib.parse import urlparse
-from fastapi import APIRouter, Depends, Query, Response
+from urllib.parse import urlencode, urlparse
+from fastapi import APIRouter, Depends, Response
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.database import get_db
@@ -59,16 +60,27 @@ def unlink(user: Current, db: Db):
     return Response(status_code=204)
 
 @router.get('/auth/google/callback', include_in_schema=False)
-def google_redirect_callback(db: Db, response: Response,
-    code: Annotated[str, Query(min_length=1, max_length=4096)],
-    state: Annotated[str, Query(min_length=1, max_length=128)]):
-    # Khi redirect về web, chỉ POST /auth/google/link được đổi mã.
+def google_redirect_callback(db: Db, state: str = '', code: str = '', error: str | None = None):
     if not _direct_google_callback():
         raise AppError(400)
-    user_id = pending_user(state)
+
+    # Chỉ trả state đã dùng một lần, không chuyển mã Google hay lỗi gốc sang web.
+    invalid_code = error is not None or not 1 <= len(code) <= 4096
+    user_id = pending_user(state, discard=invalid_code)
     if user_id is None:
-        raise AppError(400)
-    link_google(db, user_id, LinkGoogleRequest(authorization_code=code, redirect_uri=settings.GOOGLE_REDIRECT_URI or '', state=state))
-    response.headers['Cache-Control'] = 'no-store'
-    response.headers['Referrer-Policy'] = 'no-referrer'
-    return {'status': 'linked'}
+        result = {'result': 'invalid'}
+    elif invalid_code:
+        result = {'result': 'denied' if error == 'access_denied' else 'failed', 'state': state}
+    else:
+        try:
+            link_google(db, user_id, LinkGoogleRequest(
+                authorization_code=code, redirect_uri=settings.GOOGLE_REDIRECT_URI or '', state=state))
+            result = {'result': 'linked', 'state': state}
+        except AppError:
+            result = {'result': 'failed', 'state': state}
+
+    return RedirectResponse(
+        settings.GOOGLE_FRONTEND_ORIGIN + '/oauth/google/complete#' + urlencode(result),
+        status_code=303,
+        headers={'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer'},
+    )

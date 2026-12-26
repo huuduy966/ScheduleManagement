@@ -149,11 +149,12 @@ def link_google(db: Session, user_id: int, request: LinkGoogleRequest) -> User:
     return user
 
 
-def pending_user(state: str) -> int | None:
+def pending_user(state: str, *, discard: bool = False) -> int | None:
     if not state.isascii() or len(state) > 128:
         return None
     with lock:
-        pending = oauth_states.get(sha256(state.encode()).hexdigest())
+        key = sha256(state.encode()).hexdigest()
+        pending = oauth_states.pop(key, None) if discard else oauth_states.get(key)
         return pending[0] if pending else None
 
 
