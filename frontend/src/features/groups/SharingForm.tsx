@@ -56,6 +56,9 @@ export default function SharingForm({
             await refreshGroups()
             finish()
           } catch (err) {
+            if (group && isProblem(err) && (err.status === 403 || err.status === 404)) {
+              await refreshGroups().catch(() => {})
+            }
             if (written || (!group && client.mode === 'api' && uncertain(err))) {
               await check(reconcile)
               return

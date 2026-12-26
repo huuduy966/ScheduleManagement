@@ -1,59 +1,68 @@
+import { createPortal } from 'react-dom'
+import { useShell } from './AppShell'
 import { type ReactNode, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
-import { CalendarDays, FileText, Users, RefreshCw, UserRound, Orbit } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { Toolbar } from './Toolbar'
+import { Orbit } from 'lucide-react'
 import { getDataSource } from '../../services'
 import { Button } from '../ui/Controls'
 import { Dialog } from '../ui/Feedback'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import css from './workspace.module.css'
 export { css }
-const links = [
-  ['/', 'Lịch trình', CalendarDays],
-  ['/notes', 'Ghi chú', FileText],
-  ['/groups', 'Nhóm của tôi', Users],
-  ['/sync', 'Đồng bộ', RefreshCw],
-  ['/profile', 'Hồ sơ', UserRound],
-] as const
-export function Workspace({
-  title,
-  children,
-  guest = false,
-}: {
+type WorkspaceProps = {
   title: string
   children: ReactNode
   guest?: boolean
-}) {
+  action?: ReactNode
+  tools?: ReactNode
+  toolbar?: ReactNode
+}
+export function Workspace({ title, children, guest, action, tools, toolbar }: WorkspaceProps) {
   const { pathname } = useLocation()
+  const fallback = useLoadState()
+  if (!guest)
+    return (
+      <Page title={title} action={!fallback && action} tools={!fallback && tools} toolbar={toolbar}>
+        {fallback ?? children}
+      </Page>
+    )
   return (
     <div className={css.sky}>
       <header>
         <Link to="/" className={css.brand}>
           <Orbit /> Astral
         </Link>
-        {!guest && (
-          <nav>
-            {links.map(([url, label, Icon]) => (
-              <NavLink to={url} key={url}>
-                <Icon size={17} />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
         <ThemeToggle />
       </header>
-      <main key={pathname} className={guest ? css.guest : ''}>
+      <main key={pathname} className={css.guest}>
         <div className={css.hero}>
           <small>{getDataSource() === 'api' ? 'ASTRAL' : 'ASTRAL　 /　 DỮ LIỆU MẪU'}</small>
           <h1>{title}</h1>
           <i aria-hidden />
         </div>
-        <LoadState>{children}</LoadState>
+        {fallback ?? children}
       </main>
     </div>
   )
 }
-function LoadState({ children }: { children: ReactNode }) {
+function Page({ title, action, tools, toolbar, children }: WorkspaceProps) {
+  const shell = useShell()
+  return (
+    <>
+      <Toolbar title={title}>
+        {toolbar}
+        {!shell.open && action}
+      </Toolbar>
+      {shell.open && shell.action && action && createPortal(action, shell.action)}
+      {shell.open && shell.tools && tools && createPortal(tools, shell.tools)}
+      <div className={css.content}>
+        <div className={css.body}>{children}</div>
+      </div>
+    </>
+  )
+}
+function useLoadState() {
   const [state, set] = useState(navigator.onLine ? 'loading' : 'error')
   useEffect(() => {
     const offline = () => set('error')
@@ -78,7 +87,7 @@ function LoadState({ children }: { children: ReactNode }) {
         </Button>
       </section>
     )
-  return children
+  return null
 }
 export function Confirm({
   title,

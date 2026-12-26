@@ -175,7 +175,7 @@
   background: var(--fill);
   border: 1px solid var(--stroke);
   border-radius: var(--radius-event);
-  padding: 6px 8px;
+  padding: 8px 10px;
   line-height: 1.4;
   transition: border-color var(--duration-hover);
 }
@@ -184,7 +184,7 @@
   position: relative;
 }
 .event[data-compact='true'] {
-  padding-block: 2px;
+  padding: 2px 6px;
   line-height: 1.2;
 }
 .day .event[data-split='false'] strong {
@@ -482,7 +482,6 @@
 }
 @media (max-width: 1320px) {
   .event {
-    padding: 5px 7px;
     font-size: 12px;
   }
   .event[data-split='true'] {
@@ -492,10 +491,12 @@
     font-size: 11px;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 719px) {
   .grid[data-week='true'] {
     min-width: 920px;
   }
+}
+@media (max-width: 960px) {
   .month > div {
     padding: 2px;
   }
@@ -505,6 +506,19 @@
   }
   .event {
     font-size: 12.5px;
+  }
+}
+@media (min-width: 720px) and (max-width: 960px) {
+  .grid[data-week='true'] .event {
+    padding-inline: 3px;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+  .grid[data-week='true'] .event span {
+    font-size: 10px;
+  }
+  .grid[data-week='true'] .event[data-split='true'] span {
+    display: none;
   }
 }
 @media (max-width: 700px) {

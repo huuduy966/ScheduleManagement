@@ -122,9 +122,12 @@ function blocks(slices: Segment[]) {
   )
 }
 function position(start: number, end: number, lane = 0, lanes = 1): CSSProperties {
+  // Căn giữa thẻ ngắn trong vùng đã mở rộng, kể cả ở hai đầu ngày.
+  const slot = `var(--hour-height) * ${Math.max(26, end - start) / 60}`
+  const gap = `clamp(0px, (${slot} - 24px) / 2, 3px)`
   return {
-    top: 'calc(var(--hour-height) * ' + visualStart(start, end) / 60 + ')',
-    height: 'max(24px, calc(var(--hour-height) * ' + (end - start) / 60 + ' - 2px))',
+    top: `calc(var(--hour-height) * ${visualStart(start, end) / 60} + ${gap})`,
+    height: `max(24px, calc(${slot} - 2 * ${gap}))`,
     left: lane === 1 ? 'calc(50% + 2px)' : undefined,
     right: lane === 0 && lanes === 2 ? 'calc(50% + 2px)' : undefined,
   }
@@ -209,7 +212,7 @@ function TimeGrid({ calendar: c, show, more, create }: Props & { more: More }) {
         data-next={event === c.next}
         data-color={palette(event.maNhom)}
         data-split={s?.lanes === 2}
-        data-compact={!!s && s.end - s.start < 55}
+        data-compact={!!s && s.end - s.start < 65}
         data-short={!!s && s.end - s.start < 44}
         onClick={() => show(event)}
       >

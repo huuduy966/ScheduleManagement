@@ -41,9 +41,9 @@ test('F3.1 M0 desktop', async ({ page }) => {
 })
 
 test('F3.2 breakpoints', async ({ page }) => {
-  for (const w of [1121, 1120, 720, 719, 701, 700]) {
+  for (const w of [1121, 1120, 768, 767, 720, 719, 701, 700]) {
     await open(page, w, 820)
-    await expect(sidebar(page)).toHaveCount(w > 1120 ? 1 : 0)
+    await expect(sidebar(page)).toHaveCount(w >= 768 ? 1 : 0)
     await expect(button(page, w < 720 ? 'Ngày' : 'Tuần')).toHaveAttribute('aria-pressed', 'true')
     const a = (await menu(page).boundingBox())!,
       b = (await button(page, 'Hôm nay').boundingBox())!
@@ -154,4 +154,56 @@ test('F3.4 scroll and filters', async ({ page }) => {
   await menu(page).click()
   await button(page, 'Tháng sau').click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tháng 1, 2027')
+})
+
+test('Tablet 64px, một menu, giữ lưới tuần và focus khi đổi chiều rộng', async ({ page }) => {
+  await open(page, 768, 820)
+  const nav = page.getByRole('navigation', { name: 'Điều hướng chính' })
+  await expect(nav).toHaveCount(1, { timeout: 3000 })
+  await expect(sidebar(page)).toHaveCSS('width', '64px')
+  const box = (await grid(page).boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(64)
+  expect(box.x + box.width).toBeLessThanOrEqual(768)
+  expect(await grid(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+  for (const item of [page.getByRole('link', { name: 'Đồng bộ' }), button(page, 'Cài đặt')]) {
+    await item.hover()
+    const tip = sidebar(page).getByRole('tooltip')
+    await expect(tip).toBeVisible()
+    expect((await tip.boundingBox())!.x).toBeGreaterThanOrEqual(64)
+  }
+  const link = page.getByRole('link', { name: 'Nhóm của tôi' })
+  await link.hover()
+  await expect(page.getByRole('tooltip', { name: 'Nhóm của tôi' })).toBeInViewport()
+  await link.click()
+  await expect(page.locator('h1')).toBeFocused()
+  await expect(link).toHaveAttribute('aria-current', 'page')
+  await menu(page).click()
+  await expect(page.locator('dialog')).toHaveCount(1)
+  await expect(nav).toHaveCount(1)
+  await page.keyboard.press('Escape')
+  await expect(menu(page)).toBeFocused()
+  await menu(page).click()
+  await page.setViewportSize({ width: 1121, height: 720 })
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(nav).toHaveCount(1)
+  await expect(sidebar(page)).toHaveCSS('width', '256px')
+})
+
+test('Tablet giữ cài đặt và bản nháp qua các mốc, một hành động chính', async ({ page }) => {
+  await open(page, 900, 720)
+  await button(page, 'Cài đặt').click({ timeout: 3000 })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(page.getByRole('dialog', { name: 'Cài đặt' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(menu(page)).toBeFocused({ timeout: 2000 })
+  await page.setViewportSize({ width: 768, height: 720 })
+  await menu(page).click()
+  await button(page, 'Tạo mới').click()
+  const title = page.getByLabel('Tiêu đề', { exact: true })
+  await title.fill('Lịch chưa lưu')
+  for (const width of [767, 1120, 1121, 390, 768]) {
+    await page.setViewportSize({ width, height: 720 })
+    await expect(page.locator('dialog')).toHaveCount(1)
+    await expect(title).toHaveValue('Lịch chưa lưu')
+  }
 })

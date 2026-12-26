@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { type Ref, useState } from 'react'
 import { css } from '../../components/layout/Workspace'
 import { Button, Input } from '../../components/ui/Controls'
 import { isProblem, message } from '../../services/eventService'
 import { useSession } from '../auth/SessionProvider'
 
-export default function ProfileForm() {
+export default function ProfileForm({ nameRef }: { nameRef: Ref<HTMLInputElement> }) {
   const { user, updateProfile } = useSession()
   const [change, setChange] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -51,7 +51,7 @@ export default function ProfileForm() {
           }
         }}
       >
-        <Input label="Họ và tên" name="name" defaultValue={user.hoTen} />
+        <Input ref={nameRef} label="Họ và tên" name="name" defaultValue={user.hoTen} />
         <Button
           aria-expanded={change}
           onClick={() => {

@@ -216,7 +216,7 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
   expect(meRes.status()).toBe(200)
   record('API-05', 'GET', '/api/users/me', 200, 'Đọc hồ sơ thật')
 
-  await page.getByRole('button', { name: 'Hồ sơ' }).click()
+  await page.getByRole('link', { name: 'Hồ sơ' }).click()
   await expect(page).toHaveURL(/\/profile$/)
   await page.getByLabel('Họ và tên').fill('Minh Khánh Updated')
   const [putMe] = await Promise.all([
@@ -645,24 +645,26 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
     return tab
   }
   const denied = await consent('denied')
-  await denied.goto(ORIGIN + '/sync?error=access_denied&state=denied')
+  await denied.goto(ORIGIN + '/sync?error=access_denied&state=denied', { waitUntil: 'commit' })
   await expect(page.getByText('Bạn đã từ chối cấp quyền', { exact: false })).toBeVisible()
-  await denied.close()
+  await expect.poll(() => denied.isClosed()).toBe(true)
   const tab = await consent('success')
-  async function callback(state: string) {
-    await tab.goto(ORIGIN + '/sync?code=ctrl-code&state=' + state)
-    await expect(tab).toHaveURL(ORIGIN + '/sync')
-    await expect(tab.getByRole('status')).toContainText('Quay lại tab Astral')
-  }
-  await callback('wrong')
+  await tab.goto(ORIGIN + '/sync?code=ctrl-code&state=wrong')
+  await expect(tab).toHaveURL(ORIGIN + '/sync')
+  await expect(tab.getByRole('status')).toContainText('Quay lại tab Astral')
   expect(linkPostCalls).toBe(0)
-  await callback('success')
+  const successUrl = ORIGIN + '/sync?code=ctrl-code&state=success'
+  await tab.goto(successUrl, { waitUntil: 'commit' })
   await expect.poll(() => linkPostCalls).toBe(1)
-  await callback('success')
-  await tab.close()
+  await expect.poll(() => tab.isClosed()).toBe(true)
+  const replay = await page.context().newPage()
+  await replay.goto(successUrl)
+  await expect(replay).toHaveURL(ORIGIN + '/sync')
+  await replay.close()
   redirect = API + '/auth/google/callback'
   const direct = await consent('backend')
   await direct.close()
+  await page.getByText('Chưa nhận được kết quả?').click()
   await page.getByRole('button', { name: 'Kiểm tra lại trạng thái' }).click()
   await expect(page.getByText(/Chưa thấy trạng thái liên kết/)).toBeVisible()
   expect(linkPostCalls).toBe(1)
@@ -688,7 +690,7 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
       }),
     })
   })
-  await page.getByRole('button', { name: 'Đồng bộ ngay' }).click()
+  await page.getByRole('button', { name: 'Thử lại' }).click()
   await expect(page.getByText('Đẩy lên 2 · Kéo về 1')).toBeVisible()
   await proof(page, 'F7.6-sync-200-stub')
   record('API-16', 'POST', '/api/sync/google', 200, 'Mô phỏng có kiểm soát: SyncResultDto')

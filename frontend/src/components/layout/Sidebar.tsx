@@ -1,29 +1,66 @@
+import { useRef, useLayoutEffect, type Ref } from 'react'
 import {
   CalendarDays,
   FileText,
   Users,
   RefreshCw,
-  Plus,
   Settings,
-  ChevronRight,
-  Orbit,
   X,
+  Orbit,
+  UserRound,
 } from 'lucide-react'
+import { NavLink, useLocation } from 'react-router'
 import { AstralSky } from '../astral/AstralSky'
-import { Button, Checkbox, IconButton } from '../ui/Controls'
-import type { CalendarItem } from '../../features/calendar/calendarLayout'
-import { palette } from '../../mocks/fixtures'
+import { IconButton, Tooltip } from '../ui/Controls'
 import { useSession } from '../../features/auth/SessionProvider'
-import { useNavigate } from 'react-router'
-import { MiniCalendar } from '../../features/calendar/MiniCalendar'
-import { timeLabel, type Calendar } from '../../features/calendar/useCalendar'
 import css from './sidebar.module.css'
 
-type Props = { calendar: Calendar; close?: () => void; show: (name: string | CalendarItem) => void }
-export function Sidebar({ calendar: c, close, show }: Props) {
-  const { next, now } = c
+const links = [
+  ['/', 'Lịch trình', CalendarDays],
+  ['/notes', 'Ghi chú', FileText],
+  ['/groups', 'Nhóm của tôi', Users],
+  ['/sync', 'Đồng bộ', RefreshCw],
+] as const
+export function TabletSidebar({ settings }: { settings: () => void }) {
+  return (
+    <aside className={css.tablet}>
+      <Orbit size={25} aria-hidden="true" />
+      <nav aria-label="Điều hướng chính">
+        {links.map(([url, label, Icon]) => (
+          <Tooltip key={url} label={label}>
+            <NavLink to={url} end={url === '/'} aria-label={label}>
+              <Icon size={20} />
+            </NavLink>
+          </Tooltip>
+        ))}
+      </nav>
+      <footer>
+        <Tooltip label="Hồ sơ">
+          <NavLink to="/profile" aria-label="Hồ sơ">
+            <UserRound size={20} />
+          </NavLink>
+        </Tooltip>
+        <IconButton label="Cài đặt" onClick={settings}>
+          <Settings size={20} />
+        </IconButton>
+      </footer>
+    </aside>
+  )
+}
+type Props = {
+  minutes: number
+  actionRef: Ref<HTMLDivElement>
+  toolsRef: Ref<HTMLDivElement>
+  close?: () => void
+  settings: () => void
+}
+export function Sidebar({ minutes, actionRef, toolsRef, close, settings }: Props) {
   const { user, mode } = useSession()
-  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const scroll = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [pathname])
   const fullName = user?.hoTen ?? ''
   const firstName = fullName.split(' ').at(-1) || 'bạn'
   const initials = fullName
@@ -36,88 +73,39 @@ export function Sidebar({ calendar: c, close, show }: Props) {
 
   return (
     <aside className={css.sidebar}>
-      <AstralSky minutes={now} name={firstName} />
-      <div className={css.scroll}>
+      <AstralSky minutes={minutes} name={firstName} />
+      <div className={css.scroll} ref={scroll}>
         <div className={css.create}>
-          <Button primary onClick={() => show('Tạo mới')}>
-            Tạo mới
-          </Button>
+          <div className={css.action} ref={actionRef} />
           {close && (
-            <IconButton label="Đóng thanh bên" onClick={close}>
+            <IconButton data-initial label="Đóng thanh bên" onClick={close}>
               <X size={18} />
             </IconButton>
           )}
         </div>
-        <nav>
-          <button
-            aria-current="page"
-            onClick={() => {
-              c.setView('Tuần')
-              close?.()
-            }}
-          >
-            <CalendarDays />
-            Lịch trình
-          </button>
-          <button onClick={() => show('Ghi chú')}>
-            <FileText />
-            Ghi chú
-          </button>
-          <button onClick={() => show('Nhóm của tôi')}>
-            <Users />
-            Nhóm của tôi
-          </button>
-          <button onClick={() => show('Đồng bộ')}>
-            <RefreshCw />
-            Đồng bộ
-          </button>
+        <nav aria-label="Điều hướng chính">
+          {links.map(([url, label, Icon]) => (
+            <NavLink key={url} to={url} end={url === '/'} onClick={close}>
+              <Icon />
+              {label}
+            </NavLink>
+          ))}
         </nav>
-        <MiniCalendar calendar={c} />
-        <div className={css.filters}>
-          <div>
-            Lịch của tôi{' '}
-            <IconButton label="Thêm lịch" onClick={() => show('Thêm lịch')}>
-              <Plus size={15} />
-            </IconButton>
-          </div>
-          {c.calendars
-            .filter((g) => c.canShowInSidebar(g.maNhom))
-            .map((item) => (
-              <div key={String(item.maNhom ?? 'personal')} data-color={palette(item.maNhom)}>
-                <Checkbox
-                  label={item.name}
-                  checked={!c.hidden.includes(item.maNhom)}
-                  onChange={() => c.toggle(item.maNhom)}
-                />
-              </div>
-            ))}
-        </div>
-        {next && (
-          <button className={css.upcoming} onClick={() => show(next)}>
-            <span>
-              <Orbit size={18} /> Sắp diễn ra · {next.start - now} phút
-            </span>
-            <strong>{next.tieuDe}</strong>
-            {timeLabel(next)}
-            <ChevronRight size={16} />
-          </button>
-        )}
+        <div className={css.tools} ref={toolsRef} />
       </div>
       <footer>
-        <span>{initials}</span>
-        <div>
-          <button onClick={() => navigate('/profile')} aria-label="Hồ sơ">
-            {fullName}
-          </button>
-          <small>
-            {mode === 'api'
-              ? user?.email
-              : c.user === 101
-                ? 'Sinh viên · ĐH KHTN'
-                : 'Dữ liệu mẫu'}
-          </small>
-        </div>
-        <IconButton label="Cài đặt" onClick={() => show('Cài đặt')}>
+        <NavLink to="/profile" aria-label="Hồ sơ" onClick={close}>
+          <span>{initials}</span>
+          <div>
+            <strong>{fullName}</strong>
+            {mode === 'api' ? (
+              <small>{user?.email}</small>
+            ) : (
+              user?.maND === 101 && <small>Sinh viên · ĐH KHTN</small>
+            )}
+          </div>
+        </NavLink>
+        <IconButton label="Cài đặt" onClick={settings}>
           <Settings size={16} />
         </IconButton>
       </footer>

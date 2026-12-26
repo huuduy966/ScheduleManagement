@@ -1,5 +1,5 @@
 import { composing } from '../useCalendarShortcuts'
-import { useRef } from 'react'
+import { useLayoutEffect, useRef } from 'react'
 import { format, isSameDay, isSameMonth, addMonths, addDays } from 'date-fns'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { monthDays, monthTitle, type Calendar } from '../useCalendar'
@@ -10,12 +10,15 @@ import css from './mini.module.css'
 export function MiniCalendar({ calendar: c }: { calendar: Calendar }) {
   const container = useRef<HTMLDivElement>(null)
   const days = monthDays(c.date)
+  const moving = useRef(false)
+  useLayoutEffect(() => {
+    if (!moving.current) return
+    moving.current = false
+    container.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus()
+  }, [c.date])
   function move(delta: number) {
-    const day = addDays(c.date, delta)
-    c.setDate(day)
-    requestAnimationFrame(() =>
-      container.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus(),
-    )
+    moving.current = true
+    c.setDate(addDays(c.date, delta))
   }
   return (
     <section className={css.mini} aria-label="Lịch nhỏ">

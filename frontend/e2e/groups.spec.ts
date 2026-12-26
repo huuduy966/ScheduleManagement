@@ -52,7 +52,7 @@ test('F6.4 F6.5 gỡ 102 khi đang xem, đổi 104 và quay lại', async ({ pag
   }
   await p.goto('/')
   await account('102')
-  await click('Ghi chú')
+  await p.getByRole('link', { name: 'Ghi chú' }).click()
   await click('Viết ghi chú')
   await p.getByRole('combobox', { name: 'Sự kiện' }).selectOption('7')
   await p.getByLabel('Nội dung').fill('Riêng của 102')
@@ -72,7 +72,7 @@ test('F6.4 F6.5 gỡ 102 khi đang xem, đổi 104 và quay lại', async ({ pag
   await p.keyboard.press('Escape')
   await account('104')
   await p.goBack()
-  await expect(p.getByText('Viết ghi chú')).toBeVisible()
+  await expect(p.getByRole('button', { name: 'Viết ghi chú', exact: true })).toBeVisible()
   await expect(p.locator('body')).not.toContainText('Riêng của 102')
   await expect(p.locator('body')).not.toContainText('Họp nhóm SOA')
 })
@@ -85,10 +85,10 @@ test('F6.4 liên kết nhóm cho thành viên và người ngoài', async ({ pag
     await p.getByRole('button', { name: 'Cài đặt' }).click()
     await p.getByLabel('Tài khoản mẫu').selectOption(id)
     await p.getByRole('button', { name: 'Áp dụng' }).click()
-    await p.getByRole('button', { name: 'Nhóm của tôi' }).click()
+    await p.getByRole('link', { name: 'Nhóm của tôi' }).click()
     await expect(p.getByRole('button', { name: 'Tạo nhóm' })).toBeVisible()
     if (id === '102') {
-      await p.getByRole('link', { name: 'Nhóm SOA' }).click()
+      await p.getByRole('main').getByRole('link', { name: 'Nhóm SOA' }).click()
       await expect(p.getByText(/Bạn là thành viên/)).toBeVisible()
     } else {
       await expect(p.getByText('Nhóm SOA')).toHaveCount(0)

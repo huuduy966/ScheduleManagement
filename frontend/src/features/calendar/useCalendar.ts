@@ -25,7 +25,11 @@ export const monthTitle = (day: Date) => format(day, "'Tháng' M, yyyy")
 const monday = { weekStartsOn: 1 } as const
 const EMPTY_GROUPS: GroupDto[] = []
 
+export type CalendarPosition = { date: Date; view: View; hidden: CalendarId[] }
+
 export type LiveCalendarOptions = {
+  instant?: Date
+  initial?: CalendarPosition
   client?: AppClient
   groupList?: GroupDto[]
   refreshGroups?: () => Promise<GroupDto[]>
@@ -44,19 +48,15 @@ export function useCalendar(
   const refreshGroups = options.refreshGroups
   const onExpired = options.onExpired
 
-  const [instant, setInstant] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setInstant(new Date()), 15000)
-    return () => clearInterval(timer)
-  }, [])
-  const local = localParts(instant)
+  const local = localParts(options.instant ?? new Date())
+  const { initial } = options
   const today = parseISO(local.day)
   const now = local.minutes
-  const [date, updateDate] = useState(today)
-  const [view, updateView] = useState<View>(() =>
-    matchMedia('(max-width:719px)').matches ? 'Ngày' : 'Tuần',
+  const [date, updateDate] = useState(initial?.date ?? today)
+  const [view, updateView] = useState<View>(
+    () => initial?.view ?? (matchMedia('(max-width:719px)').matches ? 'Ngày' : 'Tuần'),
   )
-  const [hidden, setHidden] = useState<CalendarId[]>([])
+  const [hidden, setHidden] = useState<CalendarId[]>(initial?.hidden ?? [])
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => setRevision((n) => n + 1), [])
 

@@ -24,3 +24,37 @@ test('F6.6 từ chối, cho phép, thử lại, ngắt liên kết', async ({ pa
   await click('Xác nhận')
   await expect(p.getByRole('button', { name: 'Liên kết Google' })).toBeVisible()
 })
+
+test('Lịch theo quyền, kết quả riêng và lối tắt hồ sơ trên điện thoại', async ({ page }) => {
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/sync')
+  await expect(btn('Cá nhân')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('Nhóm học HSK')).toHaveCount(0)
+  await btn('Kết nối Google').click()
+  await expect(btn('Liên kết Google')).toBeFocused()
+  await btn('Liên kết Google').click()
+  await btn('Cho phép').click()
+  await btn('Nhóm SOA').click()
+  await expect(page.getByText('Lịch đồng bộ · Nhóm SOA')).toBeVisible()
+  await expect(page.getByText('Chưa có lần đồng bộ nào.')).toBeVisible()
+  await btn('Đồng bộ ngay').click()
+  await expect(btn('Cá nhân')).toBeDisabled()
+  await expect(page.getByText(/Lần thử/)).toBeVisible()
+  await btn('Cá nhân').click()
+  await expect(page.getByText('Chưa có lần đồng bộ nào.')).toBeVisible()
+  await btn('Nhóm SOA').click()
+  await expect(page.getByText(/Lần thử/)).toBeVisible()
+  await page.getByRole('link', { name: 'Hồ sơ' }).click()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.getByLabel('Họ và tên').fill('Tên chưa lưu')
+  for (const name of ['Kết nối Google', 'Thông tin cá nhân']) {
+    await btn('Thanh bên').click()
+    await btn(name).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(
+      name === 'Kết nối Google' ? btn('Hủy liên kết') : page.getByLabel('Họ và tên'),
+    ).toBeFocused()
+  }
+  await expect(page.getByLabel('Họ và tên')).toHaveValue('Tên chưa lưu')
+  await expect(btn('Lưu hồ sơ')).toHaveCount(1)
+})

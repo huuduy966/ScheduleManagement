@@ -57,3 +57,12 @@ def test_boot():
         schema = client.get("/openapi.json").json()
         assert schema["openapi"].startswith("3.1.")
         assert "/health" not in schema["paths"]
+
+@pytest.mark.parametrize("origin", [
+    "https://example.com/path", "https://example.com?redirect=x", "https://example.com#fragment",
+    "http://example.com", "https://user:pass@example.com", "javascript:alert(1)",
+])
+def test_google_completion_requires_fixed_origin(origin):
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, DATABASE_URL="postgresql+psycopg://localhost/test",
+                 GOOGLE_FRONTEND_ORIGIN=origin)
