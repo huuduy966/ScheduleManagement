@@ -1,0 +1,2295 @@
+{
+  "info": {
+    "name": "SOA · Kiểm thử API Schedule Management",
+    "description": "Chạy toàn bộ theo thứ tự bằng Collection Runner hoặc Newman với môi trường SOA QA. SYS-01 sinh email riêng cho từng lượt. Các token và ID chỉ tồn tại trong lượt chạy. Dùng API QA và PostgreSQL riêng vì request ghi dữ liệu thật.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "testPassword",
+      "value": "qa-only-password-123",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Khởi động và hợp đồng API",
+      "item": [
+        {
+          "name": "SYS-01 · Health",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const runId = pm.variables.replaceIn(\"{{$guid}}\").replace(/-/g, \"\");",
+                  "pm.variables.set(\"ownerEmail\", `qa-owner-${runId}@test.example`);",
+                  "pm.variables.set(\"memberEmail\", `qa-member-${runId}@test.example`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SYS-01 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"SYS-01 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql({ status: \"ok\" });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SYS-02 · Hợp đồng OpenAPI",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/openapi.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SYS-02 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"SYS-02 | Nội dung phản hồi\", function () {",
+                  "    const paths = pm.response.json().paths;",
+                  "    const routes = Object.keys(paths).filter(path => path.startsWith(\"/api/\"));",
+                  "    const verbs = [\"get\", \"post\", \"put\", \"patch\", \"delete\"];",
+                  "    const operations = routes.flatMap(path => Object.keys(paths[path]).filter(method => verbs.includes(method)));",
+                  "    pm.expect(routes.length).to.eql(16);",
+                  "    pm.expect(operations.length).to.eql(27);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tài khoản và phiên đăng nhập",
+      "item": [
+        {
+          "name": "AUTH-01 · Đăng ký chủ dữ liệu",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"hoTen\": \"QA Chủ lịch\",\n  \"matKhau\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-01 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"AUTH-01 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maND;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"ownerId\", id);",
+                  "    pm.expect(pm.response.json().email).to.eql(pm.variables.get(\"ownerEmail\"));",
+                  "    pm.expect(pm.response.json().hoTen).to.eql(\"QA Chủ lịch\");",
+                  "    pm.expect(pm.response.json()).to.not.have.any.keys(\"matKhauBam\", \"refreshToken\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-02 · Đăng ký người thứ hai",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"hoTen\": \"QA Thành viên\",\n  \"matKhau\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-02 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"AUTH-02 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maND;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"memberId\", id);",
+                  "    pm.expect(pm.response.json().email).to.eql(pm.variables.get(\"memberEmail\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-03 · Từ chối email trùng",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"hoTen\": \"QA Trùng\",\n  \"matKhau\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-03 | HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"AUTH-03 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"EMAIL_DA_TON_TAI\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-04 · Từ chối dữ liệu đăng ký sai",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sai-email\",\n  \"hoTen\": \"QA\",\n  \"matKhau\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-04 | HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"AUTH-04 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"DU_LIEU_KHONG_HOP_LE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-05 · Từ chối mật khẩu sai",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"matKhau\": \"wrong-qa-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-05 | HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"AUTH-05 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"CHUA_XAC_THUC\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-06 · Đăng nhập chủ dữ liệu",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{ownerEmail}}\",\n  \"matKhau\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-06 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"AUTH-06 | Nội dung phản hồi\", function () {",
+                  "    const auth = pm.response.json();",
+                  "    pm.expect(auth.tokenType).to.eql(\"bearer\");",
+                  "    pm.expect(auth.accessToken).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.expect(auth.nguoiDung.maND).to.eql(Number(pm.variables.get(\"ownerId\")));",
+                  "    pm.expect(auth.refreshToken).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.variables.set(\"firstRefresh\", auth.refreshToken);",
+                  "    pm.variables.set(\"ownerToken\", auth.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-07 · Hồ sơ yêu cầu token",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-07 | HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"AUTH-07 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"CHUA_XAC_THUC\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-08 · Lấy hồ sơ đúng chủ tài khoản",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-08 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"AUTH-08 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().maND).to.eql(Number(pm.variables.get(\"ownerId\")));",
+                  "    pm.expect(pm.response.json().daLienKetGoogle).to.eql(false);",
+                  "    pm.expect(pm.response.json()).to.not.have.any.keys(\"matKhauBam\", \"refreshToken\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-09 · Cập nhật hồ sơ",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hoTen\": \"QA Chủ lịch đã cập nhật\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-09 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"AUTH-09 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().maND).to.eql(Number(pm.variables.get(\"ownerId\")));",
+                  "    pm.expect(pm.response.json().hoTen).to.eql(\"QA Chủ lịch đã cập nhật\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-10 · Làm mới và xoay refresh token",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{firstRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-10 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"AUTH-10 | Nội dung phản hồi\", function () {",
+                  "    const auth = pm.response.json();",
+                  "    pm.expect(auth.tokenType).to.eql(\"bearer\");",
+                  "    pm.expect(auth.accessToken).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.expect(auth.nguoiDung.maND).to.eql(Number(pm.variables.get(\"ownerId\")));",
+                  "    pm.variables.set(\"ownerToken\", auth.accessToken);",
+                  "    pm.expect(auth.refreshToken).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.expect(auth.refreshToken).to.not.eql(pm.variables.get(\"firstRefresh\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-11 · Từ chối dùng lại refresh token cũ",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{firstRefresh}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-11 | HTTP 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test(\"AUTH-11 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"CHUA_XAC_THUC\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUTH-12 · Đăng nhập người thứ hai",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\",\n  \"matKhau\": \"{{testPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUTH-12 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"AUTH-12 | Nội dung phản hồi\", function () {",
+                  "    const auth = pm.response.json();",
+                  "    pm.expect(auth.tokenType).to.eql(\"bearer\");",
+                  "    pm.expect(auth.accessToken).to.be.a(\"string\").and.not.be.empty;",
+                  "    pm.expect(auth.nguoiDung.maND).to.eql(Number(pm.variables.get(\"memberId\")));",
+                  "    pm.variables.set(\"memberToken\", auth.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Lịch cá nhân",
+      "item": [
+        {
+          "name": "EVT-01 · Từ chối khoảng giờ đảo thứ tự",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tieuDe\": \"Giờ sai\",\n  \"gioBatDau\": \"2030-01-15T10:00:00+07:00\",\n  \"gioKetThuc\": \"2030-01-15T09:00:00+07:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-01 | HTTP 422\", function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test(\"EVT-01 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"THU_TU_THOI_GIAN_KHONG_HOP_LE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-02 · Tạo sự kiện cả ngày",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tieuDe\": \"Ngày QA\",\n  \"ngayBatDau\": \"2030-01-15\",\n  \"ngayKetThuc\": \"2030-01-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-02 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"EVT-02 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maSuKien;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"eventId\", id);",
+                  "    pm.expect(pm.response.json().ngayBatDau).to.eql(\"2030-01-15\");",
+                  "    pm.expect(pm.response.json().cheDoXem).to.eql(\"RiengTu\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-03 · Chuyển sự kiện sang theo giờ",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tieuDe\": \"Họp QA\",\n  \"gioBatDau\": \"2030-01-15T09:00:00+07:00\",\n  \"gioKetThuc\": \"2030-01-15T10:00:00+07:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-03 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"EVT-03 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().tieuDe).to.eql(\"Họp QA\");",
+                  "    pm.expect(pm.response.json().ngayBatDau).to.eql(null);",
+                  "    pm.expect(Date.parse(pm.response.json().gioBatDau)).to.eql(Date.parse(\"2030-01-15T02:00:00Z\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-04 · Lọc thấy sự kiện trong khoảng giao nhau",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events?from=2030-01-15T01:00:00Z&to=2030-01-15T02:30:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2030-01-15T01:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2030-01-15T02:30:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-04 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"EVT-04 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().map(event => event.maSuKien)).to.eql([Number(pm.variables.get(\"eventId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-05 · Bỏ qua sự kiện đúng biên kết thúc",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events?from=2030-01-15T03:00:00Z&to=2030-01-15T04:00:00Z",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2030-01-15T03:00:00Z"
+                },
+                {
+                  "key": "to",
+                  "value": "2030-01-15T04:00:00Z"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-05 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"EVT-05 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-06 · Chặn người khác xem lịch riêng tư",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-06 | HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"EVT-06 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ghi chú và xóa dữ liệu cá nhân",
+      "item": [
+        {
+          "name": "NOTE-01 · Tạo ghi chú gắn sự kiện",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maSuKien\": {{eventId}},\n  \"noiDung\": \"Ghi chú QA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-01 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"NOTE-01 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maGhiChu;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"noteId\", id);",
+                  "    pm.expect(pm.response.json().maSuKien).to.eql(Number(pm.variables.get(\"eventId\")));",
+                  "    pm.expect(pm.response.json().noiDung).to.eql(\"Ghi chú QA\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOTE-02 · Lọc ghi chú theo sự kiện",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes?maSuKien={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes"
+              ],
+              "query": [
+                {
+                  "key": "maSuKien",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-02 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"NOTE-02 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().map(note => note.maGhiChu)).to.eql([Number(pm.variables.get(\"noteId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOTE-03 · Sửa ghi chú",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes/{{noteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes",
+                "{{noteId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"noiDung\": \"Ghi chú QA đã sửa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-03 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"NOTE-03 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().maGhiChu).to.eql(Number(pm.variables.get(\"noteId\")));",
+                  "    pm.expect(pm.response.json().noiDung).to.eql(\"Ghi chú QA đã sửa\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOTE-04 · Chặn người khác sửa ghi chú",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes/{{noteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes",
+                "{{noteId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"noiDung\": \"QA bị từ chối\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-04 | HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"NOTE-04 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOTE-05 · Xóa ghi chú",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes/{{noteId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes",
+                "{{noteId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-05 | HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"NOTE-05 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOTE-06 · Xác nhận ghi chú đã bị xóa",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/notes?maSuKien={{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "notes"
+              ],
+              "query": [
+                {
+                  "key": "maSuKien",
+                  "value": "{{eventId}}"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOTE-06 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"NOTE-06 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json()).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-07 · Xóa sự kiện cá nhân",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-07 | HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"EVT-07 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "EVT-08 · Sự kiện đã xóa trả 404",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"EVT-08 | HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"EVT-08 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Nhóm, thành viên và quyền xem",
+      "item": [
+        {
+          "name": "GRP-01 · Tạo nhóm với vai trò trưởng nhóm",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenNhom\": \"Nhóm QA\",\n  \"moLichChung\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-01 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"GRP-01 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maNhom;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"groupId\", id);",
+                  "    pm.expect(pm.response.json().laTruongNhom).to.eql(true);",
+                  "    pm.expect(pm.response.json().soThanhVien).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-02 · Thêm thành viên bằng email",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{memberEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-02 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"GRP-02 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().maND).to.eql(Number(pm.variables.get(\"memberId\")));",
+                  "    pm.expect(pm.response.json().laTruongNhom).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-03 · Từ chối thêm thành viên trùng",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}",
+                "members"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maND\": {{memberId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-03 | HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"GRP-03 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"THANH_VIEN_DA_TON_TAI\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-04 · Thành viên xem nhóm của mình",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-04 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"GRP-04 | Nội dung phản hồi\", function () {",
+                  "    const groups = pm.response.json();",
+                  "    pm.expect(groups).to.have.lengthOf(1);",
+                  "    pm.expect(groups[0]).to.include({ maNhom: Number(pm.variables.get(\"groupId\")), laTruongNhom: false, soThanhVien: 2 });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-05 · Chặn thành viên đổi thông tin nhóm",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenNhom\": \"QA bị từ chối\",\n  \"moLichChung\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-05 | HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"GRP-05 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"KHONG_PHAI_TRUONG_NHOM\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-06 · Trưởng nhóm bật lịch chung",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/sharing",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}",
+                "sharing"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"moLichChung\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-06 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"GRP-06 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().moLichChung).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-07 · Tạo sự kiện nhóm",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/events",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maNhom\": {{groupId}},\n  \"tieuDe\": \"Họp nhóm QA\",\n  \"cheDoXem\": \"CongKhai\",\n  \"ngayBatDau\": \"2030-01-15\",\n  \"ngayKetThuc\": \"2030-01-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-07 | HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"GRP-07 | Nội dung phản hồi\", function () {",
+                  "    const id = pm.response.json().maSuKien;",
+                  "    pm.expect(id).to.be.a(\"number\").and.greaterThan(0);",
+                  "    pm.variables.set(\"groupEventId\", id);",
+                  "    pm.expect(pm.response.json().maNhom).to.eql(Number(pm.variables.get(\"groupId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-08 · Giới hạn người xem sự kiện",
+          "request": {
+            "method": "PUT",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{groupEventId}}/viewers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{groupEventId}}",
+                "viewers"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cheDoXem\": \"GioiHan\",\n  \"danhSachMaND\": [\n    {{memberId}}\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-08 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"GRP-08 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().cheDoXem).to.eql(\"GioiHan\");",
+                  "    pm.expect(pm.response.json().danhSachNguoiXem).to.eql([Number(pm.variables.get(\"memberId\"))]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-09 · Thành viên được chọn xem sự kiện",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{groupEventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{groupEventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-09 | HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"GRP-09 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.json().maSuKien).to.eql(Number(pm.variables.get(\"groupEventId\")));",
+                  "    pm.expect(pm.response.json().danhSachNguoiXem).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-10 · Trưởng nhóm xóa thành viên",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}/members/{{memberId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}",
+                "members",
+                "{{memberId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-10 | HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"GRP-10 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-11 · Thành viên mất quyền xem sau khi bị xóa",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{groupEventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{groupEventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{memberToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-11 | HTTP 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test(\"GRP-11 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-12 · Trưởng nhóm xóa nhóm",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/groups/{{groupId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "groups",
+                "{{groupId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-12 | HTTP 204\", function () {",
+                  "    pm.response.to.have.status(204);",
+                  "});",
+                  "pm.test(\"GRP-12 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.text()).to.eql(\"\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GRP-13 · Sự kiện nhóm bị xóa theo nhóm",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/events/{{groupEventId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{groupEventId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GRP-13 | HTTP 404\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});",
+                  "pm.test(\"GRP-13 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Đồng bộ Google Calendar",
+      "item": [
+        {
+          "name": "SYNC-01 · Từ chối hướng đồng bộ sai",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sync/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sync",
+                "google"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"huongDongBo\": \"Sai\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SYNC-01 | HTTP 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test(\"SYNC-01 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"DU_LIEU_KHONG_HOP_LE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SYNC-02 · Báo tài khoản chưa liên kết Google",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/sync/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "sync",
+                "google"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"huongDongBo\": \"HaiChieu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SYNC-02 | HTTP 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test(\"SYNC-02 | Nội dung phản hồi\", function () {",
+                  "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+                  "    const issue = pm.response.json();",
+                  "    pm.expect(issue).to.include.keys(\"type\", \"title\", \"status\", \"detail\", \"maLoi\");",
+                  "    pm.expect(issue.status).to.eql(pm.response.code);",
+                  "    pm.expect(issue.maLoi).to.eql(\"CHUA_LIEN_KET_GOOGLE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -115,6 +115,8 @@ npm ci
 
 Xem chi tiết phím tắt, kéo thả, chuyển cảnh và vị trí chỉnh CSS/theme trong [frontend/README.md](frontend/README.md).
 
+[Kế hoạch kiểm thử API, môi trường QA, Postman Collection và Pytest](docs/kiem-thu/README.md).
+
 **Các lệnh kiểm thử frontend (chạy trong `frontend/`):**
 
 ```powershell
