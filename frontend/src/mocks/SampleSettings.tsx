@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { Button, Select, Checkbox } from '../components/ui/Controls'
+import { useSession } from '../features/auth/SessionProvider'
 import type { Calendar } from '../features/calendar/useCalendar'
 export function SampleSettings({
   calendar: c,
   apply,
 }: {
-  calendar: Calendar
+  calendar?: Calendar
   apply: (user: number) => void
 }) {
-  const [user, setUser] = useState(c.user)
-  const db = c.db!
-  const group = db
-    .calendars(c.user)
-    .find((g) => g.maNhom != null && db.canManage(c.user, g.maNhom))
+  const { id, client } = useSession()
+  const [user, setUser] = useState(id)
+  const db = client.mockDb!
+  const group = db.calendars(id).find((g) => g.maNhom != null && db.canManage(id, g.maNhom))
   const [shared, setShared] = useState(group ? db.shared.has(group.maNhom!) : false)
   return (
     <>
@@ -22,7 +22,7 @@ export function SampleSettings({
             Tài khoản {id}
           </option>
         ))}
-        {c.user > 104 && <option value={c.user}>Tài khoản {c.user}</option>}
+        {id > 104 && <option value={id}>Tài khoản {id}</option>}
       </Select>
       {group && (
         <Checkbox
@@ -38,22 +38,24 @@ export function SampleSettings({
         primary
         onClick={() => {
           if (group?.maNhom) {
-            db.teams.share(c.user, group.maNhom, shared)
+            db.teams.share(id, group.maNhom, shared)
           }
           apply(user)
         }}
       >
         Áp dụng
       </Button>
-      <Button
-        onClick={() => {
-          c.setDate(new Date(2026, 11, 16))
-          c.setView('Tuần')
-          apply(c.user)
-        }}
-      >
-        Mở tuần mẫu 14–20/12/2026
-      </Button>
+      {c && (
+        <Button
+          onClick={() => {
+            c.setDate(new Date(2026, 11, 16))
+            c.setView('Tuần')
+            apply(id)
+          }}
+        >
+          Mở tuần mẫu 14–20/12/2026
+        </Button>
+      )}
     </>
   )
 }

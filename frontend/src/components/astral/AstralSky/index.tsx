@@ -1,4 +1,4 @@
-import { clock } from '../../../features/calendar/useCalendar'
+import { clock } from '../../../features/calendar/calendarDates'
 import css from './sky.module.css'
 
 export function AstralSky({ minutes, name = 'Khánh' }: { minutes: number; name?: string }) {

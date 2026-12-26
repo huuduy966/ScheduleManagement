@@ -1,19 +1,13 @@
 import { type ReactNode, useEffect, useState } from 'react'
-import { Link, NavLink, useLocation } from 'react-router'
-import { CalendarDays, FileText, Users, RefreshCw, UserRound, Orbit } from 'lucide-react'
+import { Link, useLocation } from 'react-router'
+import { Toolbar } from './Toolbar'
+import { Orbit } from 'lucide-react'
 import { getDataSource } from '../../services'
 import { Button } from '../ui/Controls'
 import { Dialog } from '../ui/Feedback'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import css from './workspace.module.css'
 export { css }
-const links = [
-  ['/', 'Lịch trình', CalendarDays],
-  ['/notes', 'Ghi chú', FileText],
-  ['/groups', 'Nhóm của tôi', Users],
-  ['/sync', 'Đồng bộ', RefreshCw],
-  ['/profile', 'Hồ sơ', UserRound],
-] as const
 export function Workspace({
   title,
   children,
@@ -24,25 +18,26 @@ export function Workspace({
   guest?: boolean
 }) {
   const { pathname } = useLocation()
+  if (!guest)
+    return (
+      <>
+        <Toolbar title={title} />
+        <div className={css.content} key={pathname}>
+          <div className={css.body}>
+            <LoadState>{children}</LoadState>
+          </div>
+        </div>
+      </>
+    )
   return (
     <div className={css.sky}>
       <header>
         <Link to="/" className={css.brand}>
           <Orbit /> Astral
         </Link>
-        {!guest && (
-          <nav>
-            {links.map(([url, label, Icon]) => (
-              <NavLink to={url} key={url}>
-                <Icon size={17} />
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-        )}
         <ThemeToggle />
       </header>
-      <main key={pathname} className={guest ? css.guest : ''}>
+      <main key={pathname} className={css.guest}>
         <div className={css.hero}>
           <small>{getDataSource() === 'api' ? 'ASTRAL' : 'ASTRAL　 /　 DỮ LIỆU MẪU'}</small>
           <h1>{title}</h1>

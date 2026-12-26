@@ -216,7 +216,7 @@ test('FE-7 · Nghiệm thu tích hợp FastAPI thật 27/27 thao tác', async ({
   expect(meRes.status()).toBe(200)
   record('API-05', 'GET', '/api/users/me', 200, 'Đọc hồ sơ thật')
 
-  await page.getByRole('button', { name: 'Hồ sơ' }).click()
+  await page.getByRole('link', { name: 'Hồ sơ' }).click()
   await expect(page).toHaveURL(/\/profile$/)
   await page.getByLabel('Họ và tên').fill('Minh Khánh Updated')
   const [putMe] = await Promise.all([

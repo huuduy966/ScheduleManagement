@@ -1,5 +1,6 @@
 import { Routes, Route, Navigate, useLocation } from 'react-router'
 import { useSession } from './features/auth/SessionProvider'
+import { AppShell } from './components/layout/AppShell'
 import CalendarPage from './pages/CalendarPage'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -29,13 +30,15 @@ export default function AppRoutes() {
   if (pathname === '/register') return <RegisterPage />
   if (!id) return <Navigate to="/login" replace state={{ from: pathname + search }} />
   return (
-    <Routes key={id + '/' + permissions + pathname}>
-      <Route path="/" element={<CalendarPage />} />
-      <Route path="/profile" element={<ProfilePage />} />
-      <Route path="/notes" element={<NotesPage />} />
-      <Route path="/groups/:maNhom?" element={<GroupsPage />} />
-      <Route path="/sync" element={<SyncPage />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+    <Routes>
+      <Route element={<AppShell key={id + '/' + permissions} />}>
+        <Route path="/" element={<CalendarPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/notes" element={<NotesPage />} />
+        <Route path="/groups/:maNhom?" element={<GroupsPage key={pathname} />} />
+        <Route path="/sync" element={<SyncPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
     </Routes>
   )
 }
